@@ -20,9 +20,14 @@
  *                   released at T_top <= T_clamp - 2 (57 degC)
  *   node 2 Peltier  0 while T_drive < T_drive_min (45 degC) or T_cold <= T_min (5 degC),
  *                   released at T_drive >= 46 and T_cold >= 6. T_drive = the pipe inlet probe
- *                   (meter_in_2.T_supply).
+ *                   (meter_in_2.T_supply). With flow_min > 0 (rig as built): also 0 while the
+ *                   drive flow (meter_in_2.flow) is below it, released at >= flow_min.
  *   a sensor an interlock needs that reads "missing" (NAN) holds that actuator at 0.
  * Every duty is clipped to 0..1 and to the node's own limit. A setpoint is a request.
+ *
+ * SAFE is NOT a mode of this file: it is node_app's force_off (node_app.h), which drives every
+ * output at 0 on top of whatever mode runs here. The mode, its timer and the setpoints carry on
+ * underneath, so the node resumes its plan the moment force_off ends.
  */
 #ifndef ARGONAUTS_CONTROL_H
 #define ARGONAUTS_CONTROL_H
@@ -49,7 +54,9 @@ typedef struct {
     double t_clamp, clamp_release_k;     /* node 1: 59, 2 */
     double t_drive_min, drive_release_k; /* node 2: 45, 1 */
     double t_min_cold, cold_release_k;   /* node 2: 5, 1 */
-    double p_nominal_main;   /* node 2: P_peltier estimate = P_nominal x duty (60 W) */
+    double p_nominal_main;   /* node 2: P_peltier estimate = P_nominal x duty (17 W: TEC1-12706, 6 V x 2.8 A) */
+    double flow_min;         /* node 2: Peltier gate on the drive flow (1.0 L/min); 0 = none */
+    double t_safe_trip;      /* node 1: control.T_safe_trip (55 degC); 0 = none. Used by node_app (SAFE), not here */
 } ctl_config;
 
 typedef struct {
@@ -57,6 +64,7 @@ typedef struct {
     double t_top;        /* node 1: tank_hot_1.T_top, NAN if missing */
     double t_drive;      /* node 2: meter_in_2.T_supply, NAN if missing */
     double t_cold;       /* node 2: tank_cold_1.T_cold, NAN if missing */
+    double flow;         /* node 2: meter_in_2.flow (L/min), NAN if missing */
 } ctl_inputs;
 
 typedef struct {

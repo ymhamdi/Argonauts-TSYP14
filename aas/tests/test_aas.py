@@ -17,11 +17,16 @@ from basyx.aas.adapter.json import read_aas_json_file
 from aas import aas_builder, contract as c3
 from aas.nats_feed import read_password, subjects
 from aas.opcua_server import run_server
+from argosec.siteconfig import site_hash
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DEP = c3.load()                                     # contract/site.example.json, no copy
 FX = json.loads((HERE / "fixtures/feed_examples.json").read_text())
+# feed_examples.json was recorded from the gateway under an earlier contract hash. The device signs
+# `body` only; `verified` is the gateway's own stamp, so the recorded message carries the stamp the
+# gateway puts on it today: its hash of the current contract (argosec.siteconfig.site_hash).
+FX["verified_heater_1"]["verified"]["contract_hash"] = site_hash(DEP)
 V4_INSTANCES = {"heater_1", "tank_hot_1", "pump_1", "meter_out_1", "ambient_1", "teg_1",
                 "chiller_1", "tank_cold_1", "pump_2", "meter_in_2", "ambient_2",
                 "twin_heater_1", "twin_tank_hot_1", "twin_chiller_1", "twin_tank_cold_1", "meter_in_3", "ambient_3"}
@@ -29,8 +34,8 @@ V4_INSTANCES = {"heater_1", "tank_hot_1", "pump_1", "meter_out_1", "ambient_1", 
 
 def test_contract_v4_valid_and_hash_matches_gateway():
     assert DEP["version"] == 4 and c3.validate(DEP).ok
-    # meme hash que verified.contract_hash des messages reels de la gateway
-    assert c3.contract_hash(DEP) == FX["verified_heater_1"]["verified"]["contract_hash"]
+    # meme hash que verified.contract_hash des messages reels de la gateway : sa propre fonction
+    assert c3.contract_hash(DEP) == site_hash(DEP)
 
 
 @pytest.mark.parametrize("name, needle", [               # the gateway's own config check (argosec.siteconfig)
@@ -141,10 +146,13 @@ def test_aas_provenance_and_operational_data():
 
 
 def test_aas_v4_variables():
-    """4 hot-tank layers, shared T_drive, estimated P_peltier, optional vib_rms and V_teg."""
+    """4 hot-tank layers + the optional drip-tray leak sensor (status, declared by the tank type:
+    the twin never sends it), shared T_drive, estimated P_peltier, optional vib_rms and V_teg."""
     store = _store()
     names = lambda mid: [e.id_short for e in _sm(store, mid, "OperationalData").submodel_element]  # noqa: E731
-    assert names("tank_hot_1") == names("twin_tank_hot_1") == ["T_top", "T_upper", "T_lower", "T_bot"]
+    assert names("tank_hot_1") == names("twin_tank_hot_1") == ["T_top", "T_upper", "T_lower", "T_bot", "leak"]
+    leak = _sm(store, "tank_hot_1", "OperationalData").get_referable("leak")
+    assert (_q(leak, "kind"), _q(leak, "optional")) == ("status", "True")
     od = _sm(store, "chiller_1", "OperationalData")
     assert _q(od.get_referable("T_drive"), "shared_from") == "meter_in_2.T_supply"
     assert _q(od.get_referable("P_peltier"), "kind") == "estimated"

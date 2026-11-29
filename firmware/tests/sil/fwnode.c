@@ -17,12 +17,15 @@
  *                           read here, never echoed (the dev key: never a deployment key)
  *   S <unix_ms> <values>    one 1 Hz sensor sample, "nan" = the sensor did not answer
  *                             node 1: p_heater cutoff(0|1) t_top t_upper t_lower t_bot flow
- *                                     t_supply t_return t_amb vib_rms v_teg
+ *                                     t_supply t_return t_amb vib_rms v_teg [leak(0|1)]
+ *                                     (leak absent or nan: no leak sensor fitted)
  *                             node 2: t_cold flow t_supply t_return t_amb
  *   W <unix_ms> <seq_first> close the 5 s window: sign every packet (seq_first, +1, ...)
  *   J <machine> <json>      a message received on argonauts/<site>/<machine>/setpoint
+ *   Z                       the STM32's reset button (node_app_init: boot_safe, overheat latch cleared)
  * stdout:
- *   D <main> <pump> <mode>  after every S: the duties the STM32 applies (its PWM outputs)
+ *   D <main> <pump> <mode>  after every S: the duties the STM32's outputs really have (0 in SAFE,
+ *                           node_app.c force_off) and its control mode
  *   P <topic> <envelope>    after W, one line per signed packet (heartbeat then telemetry)
  *   E <packets> <gate>      end of the window: packets signed, publish gate (ok | ...)
  *   A <setpoint_id> <status> <applied>  the STM32's ack, as the ESP32 decodes it (applied -1 = missing)
@@ -44,6 +47,7 @@
 static const node_info *NODE;
 static bool node1;
 static node_app STM;              /* the STM32 */
+static ctl_config CFG;             /* its configuration (contract v4 defaults), for a reset */
 static up_decoder ESP_RX;         /* the ESP32's UART2 decoder */
 static link_state LINK;
 static win_node1 W1;
@@ -110,6 +114,7 @@ static void cmd_sample(char *p)
     size_t n;
     if (node1) {
         node1_meas m;
+        memset(&m, 0, sizeof m); /* a field this harness does not set is 0 / false (leak sensor: not fitted) */
         m.p_heater = num(&p);
         m.cutoff_tripped = num(&p) > 0.5;
         m.t_top = num(&p);
@@ -124,9 +129,13 @@ static void cmd_sample(char *p)
         m.v_teg = num(&p);
         m.vib_fitted = isfinite(m.vib_rms);
         m.teg_fitted = isfinite(m.v_teg);
+        double leak = num(&p); /* optional: the drip-tray sensor */
+        m.leak_fitted = isfinite(leak);
+        m.leak = leak > 0.5;
         n = node_app_tick_node1(&STM, now, &m, frame, sizeof frame);
     } else {
         node2_meas m;
+        memset(&m, 0, sizeof m);
         m.t_cold = num(&p);
         m.flow = num(&p);
         m.t_supply = num(&p);
@@ -135,8 +144,9 @@ static void cmd_sample(char *p)
         n = node_app_tick_node2(&STM, now, &m, frame, sizeof frame);
     }
     esp32_rx(frame, n, now);
-    printf("D %.4f %.4f %s\n", ctl_applied(&STM.ctl, CTL_MAIN), ctl_applied(&STM.ctl, CTL_PUMP),
-           up_mode_name(STM.ctl.mode));
+    double main_out = STM.force_off ? 0.0 : ctl_applied(&STM.ctl, CTL_MAIN); /* what the outputs do */
+    double pump_out = STM.force_off ? 0.0 : ctl_applied(&STM.ctl, CTL_PUMP);
+    printf("D %.4f %.4f %s\n", main_out, pump_out, up_mode_name(STM.ctl.mode));
 }
 
 static const char *GATE[] = {"ok", "link_down", "no_clock", "no_data"};
@@ -168,7 +178,9 @@ static void cmd_window(char *p)
         size_t dropped = 0;
         size_t k = node1 ? win_node1_render(&W1, m, &dropped) : win_node2_render(&W2, &CHILLER, m, &dropped);
         char hb[64];
-        bool have_hb = win_heartbeat_json(frames, mode, hb, sizeof hb);
+        /* as the ESP32's main.c: the STM32's SAFE (trip bits of the last frame) -> mode "safe" + trip */
+        const char *trip = node1 ? up_trip_name(W1.trip_flags) : NULL;
+        bool have_hb = win_heartbeat_json_trip(frames, mode, trip, hb, sizeof hb);
         for (uint8_t i = 0; i < NODE->n_machines; i++) {   /* site.json order, like the boards */
             const char *mach = NODE->machines[i];
             /* the heartbeat (the mode) BEFORE the telemetry: the gateway must know a board is in
@@ -239,10 +251,9 @@ int main(int argc, char **argv)
     }
     if (sodium_init() < 0) return 2;
     node1 = NODE->telemetry_type == UP_TYPE_TLM_NODE1;
-    ctl_config cfg;
-    if (node1) ctl_config_node1(&cfg);
-    else ctl_config_node2(&cfg);
-    node_app_init(&STM, &cfg);
+    if (node1) ctl_config_node1(&CFG);
+    else ctl_config_node2(&CFG);
+    node_app_init(&STM, &CFG);
     up_decoder_init(&ESP_RX);
     win_node1_reset(&W1);
     win_node2_reset(&W2);
@@ -255,6 +266,7 @@ int main(int argc, char **argv)
         case 'S': cmd_sample(p); break;
         case 'W': cmd_window(p); break;
         case 'J': cmd_setpoint(p); break;
+        case 'Z': node_app_init(&STM, &CFG); break; /* the STM32 resets; the ESP32 and its window carry on */
         default: break;
         }
         fflush(stdout);

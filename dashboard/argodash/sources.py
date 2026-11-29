@@ -270,6 +270,36 @@ def read_events(path: Path, n: int = 40) -> list[dict]:
     return out[-n:]
 
 
+SIM24 = Path("edge_ai") / "results" / "2026-11-16_v4" / "summary.json"
+
+
+def read_sim24(path: Path) -> dict | None:
+    """The edge_ai 24 h simulation (PlantSim in-process, fixed plan vs MPC): a SIMULATION,
+    never a measurement. Only the numbers the panel shows, None if the file is missing or
+    has no fixed + mpc runs. The saving is HEAT INPUT (heater_1: the waste heat the site
+    supplies); the electricity the rig buys (Peltier + pumps) is shown apart: it does not drop
+    (NEXT_STEPS decision 5). No cost: the tariff is a placeholder."""
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        runs = {r["policy"]: r for r in d["runs"] if float(r.get("theta_scale", 1.0)) == 1.0}
+        fixed, mpc = runs["fixed"]["metrics"], runs["mpc"]["metrics"]
+        hf, hm = float(fixed["energy_Wh"]["heater_1"]), float(mpc["energy_Wh"]["heater_1"])
+        bf = float(fixed["energy_Wh"]["total"]) - hf      # bought: Peltier + pumps
+        bm = float(mpc["energy_Wh"]["total"]) - hm
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return {"source": str(path.as_posix()), "kind": "simulation", "hours": d.get("hours"), "t0_utc": d.get("t0_utc"),
+            "track": (d.get("provenance") or {}).get("track"), "tariff": d.get("tariff"), "command": d.get("command"),
+            "heat_wh": {"fixed": round(hf, 1), "mpc": round(hm, 1)},
+            "heat_saving_pct": round((hf - hm) / hf * 100, 1) if hf else None,
+            "bought_wh": {"fixed": round(bf, 1), "mpc": round(bm, 1)},
+            "bought_change_pct": round((bm - bf) / bf * 100, 1) if bf else None,
+            "in_band_pct": {p: round(100 * r["metrics"]["in_band_s"]["both"] / r["metrics"]["time_s"], 1)
+                            for p, r in runs.items() if p in ("fixed", "mpc")},
+            "T_top_max": {p: round(float(r["metrics"]["T_top_max"]), 2) for p, r in runs.items()
+                          if p in ("fixed", "mpc")}}
+
+
 # ---------------------------------------------------------------------------- verifier
 class Verifier:
     """security/verify.py on the live database (read-only), against the Hedera mirror node:

@@ -29,7 +29,9 @@ divergence demo) moves them apart. Then do not run the simulator for site3.
 
 --control FILE (the demo's control file) is re-read every second: {"cut": ["site2"]} takes
 that board off the network (nothing published, no setpoint: its firmware falls back after
-60 s), {"overclaim": 30} inflates site1's outlet flow sensor, {"stop": [...]} stops.
+60 s), {"overclaim": 30} inflates site1's outlet flow sensor, {"stop": [...]} stops, and a new
+value of the {"reset": n} counter (demo.py jury reset) presses each virtual STM32's reset button
+(fwnode "Z": boot_safe, a latched overheat SAFE cleared).
 Dev keys only: security/keys/<kid>.key is read by fwnode itself (never through a pipe).
 """
 from __future__ import annotations
@@ -312,10 +314,12 @@ class HilBoard:
             if len(seen_ts) > 500:
                 seen_ts.clear()
 
-    def _leak_event(self, phase: str) -> None:
-        """The board's real SAFE state -> the dashboard (events.jsonl: an alert raised / cleared)."""
-        ev = {"ts": int(time.time() * 1000), "kind": "leak", "phase": phase, "site": "site1",
-              "machine": "tank_hot_1", "detail": "bac anti-fuite du nœud 1" + (" : arrêt de sécurité" if phase == "raised" else "")}
+    def _leak_event(self, phase: str, trip: str = "leak") -> None:
+        """The board's real SAFE state -> the dashboard's journal (events.jsonl). The alert itself is
+        the gateway's safety_trip, from the board's signed heartbeat (docs/uart.md section 5.3)."""
+        what = "bac anti-fuite du nœud 1" if trip == "leak" else "surchauffe du ballon (nœud 1, verrouillée)"
+        ev = {"ts": int(time.time() * 1000), "kind": trip, "phase": phase, "site": "site1",
+              "machine": "tank_hot_1", "detail": what + (" : arrêt de sécurité" if phase == "raised" else "")}
         try:
             d = ROOT / "gateway" / "data" / "demo"
             d.mkdir(parents=True, exist_ok=True)
@@ -355,7 +359,9 @@ class HilBoard:
                             continue
                         if abs(v - self.leak_v) >= 0.1 or ("SAFE" in line) != self.safe:
                             if ("SAFE" in line) != self.safe:
-                                self._leak_event("raised" if "SAFE" in line else "cleared")
+                                if "SAFE" in line:
+                                    self.trip = "overheat" if "SAFE (overheat" in line else "leak"
+                                self._leak_event("raised" if "SAFE" in line else "cleared", getattr(self, "trip", "leak"))
                                 (self.alarm.start if "SAFE" in line else self.alarm.stop)()
                             self.leak_v, self.safe = v, "SAFE" in line
                             print(f"site1 STM32: leak sensor {v:.2f} V" + ("  SAFE: all outputs off" if self.safe else ""),
@@ -449,11 +455,13 @@ def main(argv=None) -> int:
     t_end = time.time() + a.seconds if a.seconds else None
     last_modes: dict = {}
     ctl: dict = {}
-    if a.control:   # a note / leak left in the control file by an earlier run is history: never replay it
+    reset_seen = None
+    if a.control:   # a note / leak / reset left in the control file by an earlier run is history: never replay it
         try:
             old = json.loads(Path(a.control).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             old = {}
+        reset_seen = old.get("reset")
         for b in boards:
             if isinstance(b, HilBoard):
                 b.leak_id = (old.get("leak") or {}).get("id")
@@ -470,6 +478,12 @@ def main(argv=None) -> int:
                 break
             plant.overclaim_pct = float(ctl.get("overclaim") or 0)
             plant.twin_offset = float(ctl.get("twin_offset") or 0)
+            if ctl.get("reset") is not None and ctl.get("reset") != reset_seen:
+                reset_seen = ctl.get("reset")
+                for b in boards:
+                    if not isinstance(b, HilBoard):   # the real node 1: its own reset button
+                        b.send("Z")
+                        print(f"{b.site} ({b.kid}): STM32 reset (boot_safe)", flush=True)
             for b in boards:
                 if isinstance(b, HilBoard):
                     b.note(ctl)

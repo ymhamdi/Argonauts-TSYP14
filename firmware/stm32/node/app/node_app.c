@@ -18,9 +18,11 @@ void node_app_fill_node1(const ctl_state *s, uint32_t t_ms, const node1_meas *m,
 {
     memset(t, 0, sizeof *t);
     t->t_ms = t_ms;
-    t->flags = m->cutoff_tripped ? UP_FLAG_CUTOFF_TRIPPED : 0;
+    t->flags = (uint8_t)((m->cutoff_tripped ? UP_FLAG_CUTOFF_TRIPPED : 0) |
+                         (m->leak_fitted && m->leak ? UP_FLAG_LEAK : 0));
     t->mode = s->mode;
-    t->present = (uint8_t)((m->vib_fitted ? UP_PRESENT_VIB_RMS : 0) | (m->teg_fitted ? UP_PRESENT_V_TEG : 0));
+    t->present = (uint8_t)((m->vib_fitted ? UP_PRESENT_VIB_RMS : 0) | (m->teg_fitted ? UP_PRESENT_V_TEG : 0) |
+                           (m->leak_fitted ? UP_PRESENT_LEAK : 0));
     t->p_heater = up_w_raw(m->p_heater);
     t->heater_duty = up_ratio_raw(s->applied[CTL_MAIN]); /* applied, never the setpoint */
     t->t_top = up_degc_raw(m->t_top);
@@ -52,13 +54,25 @@ void node_app_fill_node2(const ctl_state *s, uint32_t t_ms, const node2_meas *m,
     t->t_amb = up_degc_raw(m->t_amb);
 }
 
+/* SAFE, node 1 (node_app.h): the leak while wet, the overheat latched until node_app_init */
+static void update_safe_node1(node_app *a, const node1_meas *m)
+{
+    double trip_c = a->ctl.cfg.t_safe_trip;
+    if (trip_c > 0.0 && isfinite(m->t_top) && m->t_top > trip_c) a->overheat_latched = true;
+    a->trip = (uint8_t)((m->leak_fitted && m->leak ? UP_FLAG_TRIP_LEAK : 0) |
+                        (a->overheat_latched ? UP_FLAG_TRIP_OVERHEAT : 0));
+    a->force_off = a->trip != 0;
+}
+
 size_t node_app_tick_node1(node_app *a, uint32_t now_ms, const node1_meas *m, uint8_t *out, size_t cap)
 {
-    ctl_inputs in = {m->cutoff_tripped, m->t_top, NAN, NAN};
+    ctl_inputs in = {.cutoff_tripped = m->cutoff_tripped, .t_top = m->t_top, .t_drive = NAN, .t_cold = NAN, .flow = NAN};
     ctl_step(&a->ctl, now_ms, &in);
+    update_safe_node1(a, m);
     up_tlm_node1 t;
     uint8_t payload[UP_LEN_TLM_NODE1];
     node_app_fill_node1(&a->ctl, now_ms, m, &t);
+    t.flags |= a->trip;
     if (!isnan(a->pump_test)) t.pump_duty = up_ratio_raw(a->pump_test); /* what the pump really gets */
     if (a->force_off) t.heater_duty = t.pump_duty = up_ratio_raw(0.0); /* SAFE: what the outputs really do */
     if (a->pump_held) t.pump_duty = up_ratio_raw(0.0);
@@ -69,16 +83,15 @@ size_t node_app_tick_node1(node_app *a, uint32_t now_ms, const node1_meas *m, ui
 
 size_t node_app_tick_node2(node_app *a, uint32_t now_ms, const node2_meas *m, uint8_t *out, size_t cap)
 {
-    ctl_inputs in = {false, NAN, m->t_supply, m->t_cold}; /* T_drive = the pipe inlet probe */
+    /* T_drive = the pipe inlet probe; the drive flow gates the Peltier (ctl_config.flow_min) */
+    ctl_inputs in = {.cutoff_tripped = false, .t_top = NAN, .t_drive = m->t_supply, .t_cold = m->t_cold, .flow = m->flow};
     ctl_step(&a->ctl, now_ms, &in);
+    a->trip = 0;          /* node 2 has no SAFE source (no leak sensor, no T_safe_trip): its */
+    a->force_off = false; /* Peltier gates (T_drive, T_cold, drive flow) are control.c's interlocks */
     up_tlm_node2 t;
     uint8_t payload[UP_LEN_TLM_NODE2];
     node_app_fill_node2(&a->ctl, now_ms, m, &t);
     if (!isnan(a->pump_test)) t.pump_duty = up_ratio_raw(a->pump_test);
-    if (a->force_off) { /* SAFE: what the outputs really do */
-        t.chiller_duty = t.pump_duty = up_ratio_raw(0.0);
-        t.p_peltier = up_w_raw(0.0);
-    }
     if (a->pump_held) t.pump_duty = up_ratio_raw(0.0);
     size_t n = up_frame_build(UP_TYPE_TLM_NODE2, a->tx_seq, payload, (uint8_t)up_pack_node2(&t, payload), out, cap);
     if (n) a->tx_seq++;
@@ -95,6 +108,10 @@ size_t node_app_rx(node_app *a, uint32_t now_ms, const uint8_t *bytes, size_t n,
             up_setpoint sp;
             if (f.type != UP_TYPE_SETPOINT || !up_unpack_setpoint(f.payload, f.len, &sp)) continue;
             up_ack ack = ctl_on_setpoint(&a->ctl, now_ms, &sp);
+            if (a->force_off && ack.status != UP_ACK_UNKNOWN) { /* SAFE: taken underneath, the output stays 0 */
+                ack.status = UP_ACK_INTERLOCK;
+                ack.applied = up_ratio_raw(0.0);
+            }
             uint8_t payload[UP_LEN_ACK];
             size_t k = up_frame_build(UP_TYPE_ACK, a->tx_seq, payload, (uint8_t)up_pack_ack(&ack, payload),
                                       out + written, cap - written);

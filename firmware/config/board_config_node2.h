@@ -14,7 +14,7 @@ static const board_ds18b20 NODE2_DS18B20[NODE2_DS18B20_COUNT] = {
     {"ambient_2.T_amb", {0}},
 };
 
-/* Peltier: 60 W (contract chiller_1.P_nominal, DOC), switched by a relay on PA6 (Arduino D12):
+/* Peltier: TEC1-12706 at 6 V x 2.8 A = 17 W (contract chiller_1.P_nominal, rig as built), switched by a relay on PA6 (Arduino D12):
  * the duty becomes a slow on/off window (relay_window.c): 10 s windows, no on or off time shorter
  * than 1 s (CHOSEN: a relay must not chatter, and a Peltier prefers long steady periods to PWM
  * ripple). P_peltier stays "estimated" (P_nominal x duty) in contract v4. */

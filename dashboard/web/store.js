@@ -22,7 +22,11 @@
     remote: { text: "pilotage distant", tone: "ok" },
     local_fallback: { text: "secours local (contrôleur perdu)", tone: "caution" },
     boot_safe: { text: "démarrage sûr", tone: "muted" },
+    safe: { text: "SAFE (arrêt de sécurité de la carte)", tone: "warning" },
   };
+
+  /** Why a node is in SAFE (heartbeat / status `trip`, alert safety_trip `reason`): leak while wet, overheat latched. */
+  const TRIP_FR = { leak: "fuite détectée", overheat: "surchauffe du ballon", unknown: "raison inconnue" };
 
   const STATE_FR = {
     pending: { text: "en attente Hedera", tone: "muted" },
@@ -209,6 +213,7 @@
     if (a.machine && a.variable) return `${a.machine}.${a.variable}`;
     if (a.type === "security_reject") return [a.kid, a.subject].filter(Boolean).join(" · ");
     if (a.type === "settlement_mismatch") return [a.pipe, a.settlement, a.settlement_type].filter(Boolean).join(" · ");
+    if (a.type === "safety_trip") return [a.site, a.device, "mode " + a.mode, a.reason].filter(Boolean).join(" · ");
     return a.machine || a.file || a.type || "";
   }
 
@@ -245,12 +250,13 @@
           ? `Échangeur du ${w} revenu près de sa référence (efficacité ${pct(100 - (a.drop_pct || 0), 0)})`
           : `Encrassement probable de l'échangeur du ${w} : efficacité ${pct(100 - a.drop_pct, 0)} de sa référence (alerte sous ${pct(100 - a.threshold_pct, 0)}), à détartrer`;
       }
+      case "safety_trip":
+        return a.state === "cleared"
+          ? `${a.site || "Nœud"} sorti du mode SAFE : ${(MODE_FR[a.mode] || { text: a.mode }).text}`
+          : `ARRÊT DE SÉCURITÉ ${a.site || ""} : ${TRIP_FR[a.reason] || a.reason} — pompe, Peltier et chauffage à 0, ${
+              a.reason === "overheat" ? "verrouillé jusqu'au reset" : "tant que le bac est mouillé"}`;
       case "config_rejected":
         return `Configuration refusée${a.file ? " (" + a.file.split(/[\\/]/).pop() + ")" : ""} : ${(a.reasons || [])[0] || "voir le terminal"}`;
-      case "leak_detected":
-        return a.state === "cleared"
-          ? `Fuite résorbée : le nœud ${(a.site || "site1").replace("site", "")} repart de lui-même`
-          : `Fuite détectée au nœud ${(a.site || "site1").replace("site", "")} (bac anti-fuite) : arrêt de sécurité, pompe et chauffage coupés`;
       default:
         return a.reason || a.type;
     }
@@ -267,7 +273,8 @@
     if (a.type === "security_reject") return "sécurité";
     if (a.type === "settlement_mismatch") return "règlement";
     if (a.type === "twin_divergence" || a.type === "twin_drift") return "jumeau";
-    if (a.type === "cutoff_tripped" || a.type === "leak_detected") return "sécurité matérielle";
+    if (a.type === "cutoff_tripped") return "sécurité matérielle";
+    if (a.type === "safety_trip") return "sécurité (SAFE)";
     if (a.type === "config_rejected") return "contrat";
     if (a.type === "descaling") return "maintenance (IA)";
     return a.type;
@@ -303,6 +310,7 @@
     if (!o.known) return "unknown";
     if (o.on === 0) return "offline";
     const md = ((state.sites[site] || {}).mode || {}).mode;
+    if (md === "safe") return "safe";
     if (md === "local_fallback") return "local";
     return "online";
   }
@@ -398,7 +406,7 @@
         }
         grp = { items: [a], last: a.ts };
         ev.push({ ts: a.ts, kind: "reject", group: grp });
-      } else if (a.type === "cutoff_tripped" || a.type === "leak_detected") {
+      } else if (a.type === "cutoff_tripped" || a.type === "safety_trip") {
         ev.push({ ts: a.ts, kind: "safety", tone: a.state === "cleared" ? "ok" : "warning", text: alertText(a, contract), tech: a.machine });
       } else if (a.type === "descaling") {
         ev.push({ ts: a.ts, kind: "health", tone: a.state === "cleared" ? "ok" : "caution",
@@ -497,7 +505,7 @@
   }
 
   const api = {
-    WAIT, NB, UNIT, VAR_FR, MODE_FR, STATE_FR, SETTLE_FR, VERDICT_FR, REJECT_FR, ACT_FR, isNum, fmt, num, pct,
+    WAIT, NB, UNIT, VAR_FR, MODE_FR, TRIP_FR, STATE_FR, SETTLE_FR, VERDICT_FR, REJECT_FR, ACT_FR, isNum, fmt, num, pct,
     energy, power, time, period, ago, varLabel, machineLabel, quantityLabel, mean, soc, pipeHeat, heatColor,
     coldColor, lossPct, settleTone, alertText, alertTech, alertTone, alertSource, siteOnline, siteLastSeen,
     siteStatus, value, timeline, pushPoint, column, nearest, hashscanTopic,

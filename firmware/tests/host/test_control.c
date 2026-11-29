@@ -1,7 +1,8 @@
 /* Host tests of firmware/stm32/node/app/control.c (docs/uart.md section 5, contract v4),
  * with a fake clock: boot_safe -> remote -> 60 s -> local_fallback -> remote, cutoff forces
  * the heater to 0 in every mode, clipping and ack statuses, the heater clamp 59/57 degC, the
- * Peltier gates 45/46 and 5/6 degC, missing interlock sensors. */
+ * Peltier gates 45/46 and 5/6 degC, the drive-flow gate (rig as built), missing interlock
+ * sensors. SAFE is not here: it is node_app's force_off (test_platform_logic.c). */
 #include <math.h>
 
 #include "control.h"
@@ -17,15 +18,17 @@ static up_setpoint sp(uint16_t id, uint8_t idx, double duty)
 
 static ctl_inputs hot(double t_top, bool cutoff)
 {
-    ctl_inputs in = {cutoff, t_top, NAN, NAN};
+    ctl_inputs in = {.cutoff_tripped = cutoff, .t_top = t_top, .t_drive = NAN, .t_cold = NAN, .flow = NAN};
     return in;
 }
 
-static ctl_inputs cold(double t_drive, double t_cold)
+static ctl_inputs cold_flow(double t_drive, double t_cold, double flow)
 {
-    ctl_inputs in = {false, NAN, t_drive, t_cold};
+    ctl_inputs in = {.cutoff_tripped = false, .t_top = NAN, .t_drive = t_drive, .t_cold = t_cold, .flow = flow};
     return in;
 }
+
+static ctl_inputs cold(double t_drive, double t_cold) { return cold_flow(t_drive, t_cold, 1.2); } /* drive flow 1.2 L/min */
 
 static void test_node1_modes(void)
 {
@@ -172,7 +175,7 @@ static void test_node2_gates(void)
                    seq[i].t_cold, ctl_applied(&s, CTL_MAIN), seq[i].peltier);
         CHECK(NEAR(ctl_applied(&s, CTL_MAIN), seq[i].peltier));
     }
-    CHECK(NEAR(ctl_p_peltier_estimate(&s), 15.0)); /* 60 W x 0.25 */
+    CHECK(NEAR(ctl_p_peltier_estimate(&s), 4.25)); /* 17 W x 0.25 (chiller_1.P_nominal, rig as built) */
 
     /* local_fallback: the Peltier on its band (0.5 from 12 degC), gates still apply */
     ctl_inputs ok = cold(47.0, 12.5), low = cold(44.0, 12.5);
@@ -230,6 +233,42 @@ static void test_fallback_bands(void)
     }
 }
 
+/* node 2 as built: no drive water (pump 1 stopped, or the flowmeter missing), no Peltier */
+static void test_node2_flow_gate(void)
+{
+    ctl_config c;
+    ctl_state s;
+    ctl_config_node2(&c);
+    ctl_init(&s, &c);
+    CHECK(NEAR(c.flow_min, 1.0) && NEAR(c.p_nominal_main, 17.0)); /* meter_in_2.flow_range_min, TEC1-12706 */
+    CHECK(NEAR(c.t_safe_trip, 0.0));                                /* SAFE overheat: node 1 only */
+    ctl_inputs ok = cold(52.0, 18.0);
+    ctl_step(&s, 0, &ok);
+    up_setpoint req = sp(1, UP_IDX_HEATER_OR_CHILLER, 0.5);
+    up_ack a = ctl_on_setpoint(&s, 1000, &req);
+    CHECK_EQ_INT(a.status, UP_ACK_APPLIED);
+    CHECK(NEAR(ctl_applied(&s, CTL_MAIN), 0.5) && NEAR(ctl_p_peltier_estimate(&s), 8.5)); /* 17 W x 0.5 */
+    const struct { double flow, peltier; } seq[] = {
+        {1.2, 0.5}, {0.99, 0.0} /* pump 1 stopped: no drive water */, {0.0, 0.0}, {NAN, 0.0} /* flowmeter missing */,
+        {1.0, 0.5} /* back */, {1.25, 0.5}};
+    for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+        ctl_inputs x = cold_flow(52.0, 18.0, seq[i].flow);
+        ctl_step(&s, 2000 + (uint32_t)i * 1000, &x);
+        CHECK(NEAR(ctl_applied(&s, CTL_MAIN), seq[i].peltier));
+    }
+    ctl_inputs dry = cold_flow(52.0, 18.0, 0.0);
+    ctl_step(&s, 9000, &dry);
+    a = ctl_on_setpoint(&s, 9500, &req); /* a request while gated: interlock */
+    CHECK_EQ_INT(a.status, UP_ACK_INTERLOCK);
+    CHECK_EQ_INT(a.applied, 0);
+    ctl_config_node2(&c); /* flow_min 0: no flow gate (design rig) */
+    c.flow_min = 0.0;
+    ctl_init(&s, &c);
+    ctl_step(&s, 0, &dry);
+    ctl_on_setpoint(&s, 1000, &req);
+    CHECK(NEAR(ctl_applied(&s, CTL_MAIN), 0.5));
+}
+
 int main(void)
 {
     test_node1_modes();
@@ -237,5 +276,6 @@ int main(void)
     test_node1_clamp();
     test_node2_gates();
     test_fallback_bands();
+    test_node2_flow_gate();
     return test_summary("test_control");
 }

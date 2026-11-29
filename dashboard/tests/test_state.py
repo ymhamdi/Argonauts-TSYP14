@@ -218,14 +218,13 @@ def test_demo_events_badconfig_and_tamper(st):
     assert s["tamper_demo"]["tampered"] == "TAMPERED" and len(s["demo_events"]) == 2
 
 
-def test_demo_event_leak_raises_then_clears_a_critical_alert(st):
+def test_demo_event_leak_is_a_journal_entry_the_alert_is_the_signed_safety_trip(st):
+    """The HIL bridge's leak line goes in the journal; only the gateway's safety_trip (from the
+    board's signed heartbeat) is an alert: one source for SAFE."""
     st.demo_events_update([{"ts": T0, "kind": "leak", "phase": "raised", "site": "site1", "machine": "tank_hot_1"}])
     s = st.summary()
-    assert [(a["type"], a["state"], a["severity"]) for a in s["alerts"]] == [("leak_detected", "raised", "critical")]
-    assert [a["type"] for a in s["active"]] == ["leak_detected"]
-    st.demo_events_update([{"ts": T0 + 20000, "kind": "leak", "phase": "cleared", "site": "site1"}])
-    s = st.summary()
-    assert [a["state"] for a in s["alerts"]] == ["cleared", "raised"] and not s["active"]
+    assert s["alerts"] == [] and s["active"] == []
+    assert [e["kind"] for e in s["demo_events"]] == ["leak"]
 
 
 def test_summary_is_json_and_carries_no_secret(st, monkeypatch):
@@ -366,3 +365,32 @@ def test_planner_descaling_alert_raised_then_cleared(st):
     st.handle("argonauts.site2.alert", {**a, "state": "cleared", "severity": "info", "ts": T0 + 60_000})
     s = st.summary()
     assert s["active"] == [] and [x["state"] for x in s["alerts"]] == ["cleared", "raised"]
+
+
+def test_mode_safe_with_its_trip_and_the_safety_trip_alert_stays_active_until_cleared(st):
+    hb = {"v": 1, "kid": "esp32-01", "sig": "x",
+          "body": json.dumps({"device": "esp32-01", "machine": "pump_1", "seq": 1, "ts": T0,
+                              "values": {"mode": "safe", "trip": "leak"}})}
+    st.handle("argonauts.site1.pump_1.heartbeat", hb, T0)
+    assert st.summary()["sites"]["site1"]["mode"] == {"mode": "safe", "rx": T0, "trip": "leak"}
+    up = {"type": "safety_trip", "state": "raised", "severity": "critical", "site": "site1", "device": "esp32-01",
+          "reason": "leak", "mode": "safe", "ts": T0}
+    assert st.handle("argonauts.site1.alert", up, T0)
+    s = st.summary()
+    assert [a["type"] for a in s["active"]] == ["safety_trip"] and s["alerts"][0]["reason"] == "leak"
+    st.handle("argonauts.site1.alert", {**up, "state": "cleared", "severity": "info", "mode": "boot_safe",
+                                        "ts": T0 + 60_000}, T0 + 60_000)
+    s = st.summary()
+    assert s["active"] == [] and [a["state"] for a in s["alerts"]] == ["cleared", "raised"]
+
+
+def test_sim24_panel_reads_the_edge_ai_summary_and_says_it_is_a_simulation():
+    from argodash.sources import SIM24, read_sim24
+    s = read_sim24(ROOT / SIM24)
+    assert s["kind"] == "simulation" and s["hours"] == 24.0
+    assert s["heat_wh"] == {"fixed": 5183.9, "mpc": 3999.3}  # the saving is heat input (heater_1)
+    assert s["heat_saving_pct"] == 22.9                      # NEXT_STEPS decision 5: "23 % less heat input"
+    assert s["bought_wh"] == {"fixed": 460.8, "mpc": 463.5}  # Peltier + pumps: what the rig buys
+    assert s["bought_change_pct"] == 0.6                     # "purchased electricity was unchanged"
+    assert "cost" not in s and "saving_pct" not in s         # no price: the tariff is a placeholder
+    assert read_sim24(ROOT / "nope.json") is None            # missing: nothing invented
