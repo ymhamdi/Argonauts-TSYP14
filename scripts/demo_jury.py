@@ -475,12 +475,19 @@ def jury_reset(a, R: L.Results, D) -> None:
     was_safe = D._modes(obs, 0, ["site1"]).get("site1") == "safe"
     mark, t0 = obs.mark(), time.time()
     c = L.control()
+    trip = _contract()["control"].get("T_safe_trip", 55)
     if _simulated(D, "site1") or _simulated(D, "site2"):
         L.control(leak=False, kettle=False, cut=[], overclaim=0, twin_offset=0, stop=[],
-                  refill=int(c.get("refill") or 0) + 1, refill_T=T_TANK_START, reset=int(c.get("reset") or 0) + 1)
+                  refill=int(c.get("refill") or 0) + 1, refill_T=T_TANK_START)
     if any(s in _real(D) for s in REAL_SITES):
         _say(R, "séchez le capteur de fuite, sonde dans le thermos, remplissez le thermos (~54 °C), "
-                "puis RESET de la carte 1")
+                f"attendez que la sonde lise moins de {trip} °C, puis RESET de la carte 1")
+    if was_safe:   # an overheat is latched: a RESET while the probe still reads above the trip trips again at once
+        cool = _wait_verified(obs, "tank_hot_1", lambda v: isinstance(v.get("T_top"), (int, float))
+                              and v["T_top"] < trip - 0.5, 40, mark)
+        R.info(f"T_tank probe back under T_safe_trip ({trip} degC): " + (f"{cool['T_top']} degC" if cool else "still above after 40 s"))
+    if _simulated(D, "site1") or _simulated(D, "site2"):
+        L.control(reset=int(c.get("reset") or 0) + 1)
     _event(D, "jury_reset", detail="injections effacées, reset STM32, ballon à 54 °C")
     R.check(True, "every injection cleared", "leak dry, probe in the tank, network on, no over-claim, no twin bias")
     if was_safe:
