@@ -780,12 +780,12 @@
     const kwh = (wh) => S.num(wh / 1000, 2) + NB + "kWh";
     $("ia-modes").innerHTML = `<h2 class="label">Simulation 24 h : MPC vs planning fixe ${badge("SIMULATION, PAS UNE MESURE", "sim", true)}</h2>
       <div class="kpis">
-        ${kpi("Électricité (MPC)", (s.saving_pct > 0 ? "−" : "+") + S.num(Math.abs(s.saving_pct), 0) + NB + "%", `${kwh(s.energy_wh.mpc)} au lieu de ${kwh(s.energy_wh.fixed)} (planning fixe)`, "tone-ok")}
-        ${kpi("Coût (tarif fictif)", (s.cost_saving_pct > 0 ? "−" : "+") + S.num(Math.abs(s.cost_saving_pct), 0) + NB + "%", esc(s.tariff || ""), "small")}
+        ${kpi("Chaleur fournie (MPC)", (s.heat_saving_pct > 0 ? "−" : "+") + S.num(Math.abs(s.heat_saving_pct), 0) + NB + "%", `${kwh(s.heat_wh.mpc)} au lieu de ${kwh(s.heat_wh.fixed)} (planning fixe)`, "tone-ok")}
+        ${kpi("Électricité achetée", Math.abs(s.bought_change_pct) < 2 ? "≈" + NB + "inchangée" : (s.bought_change_pct > 0 ? "+" : "−") + S.num(Math.abs(s.bought_change_pct), 0) + NB + "%", `Peltier + pompes : ${kwh(s.bought_wh.mpc)} au lieu de ${kwh(s.bought_wh.fixed)}`, "small")}
         ${kpi("Confort (dans la bande)", S.num((s.in_band_pct || {}).mpc, 0) + NB + "%", "chaud et froid, " + S.num(s.hours, 0) + NB + "h", "small")}
         ${kpi("Ballon chaud max (MPC)", S.num((s.T_top_max || {}).mpc, 1) + NB + "°C", "borne dure " + esc(contract.control.T_max_mpc) + NB + "°C", "small")}
       </div>
-      <p class="muted" style="font-size:14px;margin-top:8px">Simulation (${esc(s.track || "PlantSim")}, ${esc(s.t0_utc || "")}) sur le banc de conception v4 : ces chiffres ne viennent PAS des cartes et n'entrent dans aucun total, preuve ou règlement. <span class="mono">${esc(s.command || "")}</span></p>`;
+      <p class="muted" style="font-size:14px;margin-top:8px">Simulation (${esc(s.track || "PlantSim")}, ${esc(s.t0_utc || "")}) sur le banc de conception v4 : ces chiffres ne viennent PAS des cartes et n'entrent dans aucun total, preuve ou règlement. Le gain est de la chaleur fournie, pas de l'électricité achetée ; le tarif est fictif, d'où aucun coût affiché. <span class="mono">${esc(s.command || "")}</span></p>`;
   }
 
   // ------------------------------------------------------------------ f. twin vs real

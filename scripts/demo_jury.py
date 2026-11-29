@@ -272,8 +272,9 @@ def jury_act1(a, R: L.Results, D) -> None:
     from argodash.sources import SIM24, read_sim24
     sim = read_sim24(L.ROOT / SIM24)
     R.check(sim is not None, "24 h SIMULATION (not a measurement): MPC vs fixed plan",
-            f"electricity -{sim['saving_pct']:.0f} % ({sim['energy_wh']['mpc'] / 1000:.2f} kWh instead of "
-            f"{sim['energy_wh']['fixed'] / 1000:.2f} kWh), {SIM24.as_posix()}" if sim else f"{SIM24} missing")
+            f"heat input -{sim['heat_saving_pct']:.0f} % ({sim['heat_wh']['mpc'] / 1000:.2f} kWh instead of "
+            f"{sim['heat_wh']['fixed'] / 1000:.2f} kWh), purchased electricity {sim['bought_change_pct']:+.0f} %, "
+            f"{SIM24.as_posix()}" if sim else f"{SIM24} missing")
     ds = _dash_state()
     R.check(bool(ds and ds.get("sim24")), "dashboard: 'Simulation 24 h' panel (screen IA), badged SIMULATION",
             _dash_url() if ds else "dashboard not running: python scripts/demo.py dashboard")
