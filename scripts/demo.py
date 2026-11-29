@@ -595,7 +595,7 @@ def cmd_netcut(a, R: L.Results) -> None:
         m_first = L.body(first[2])["values"]["mode"] if first else None
         expect = "local_fallback" if a.down >= 65 else "remote"
         R.check(m_first == expect, f"STM32 mode after the cut: {m_first}",
-                "its fixed schedule ran while the controller was out of reach" if expect == "local_fallback"
+                "its local thermostat schedule ran while the controller was out of reach" if expect == "local_fallback"
                 else "cut shorter than the 60 s setpoint timeout")
         back = hb(lambda v: v.get("mode") == "remote")
         R.check(back is not None, "next keep-alive: mode remote again", f"{time.time() - t0:.0f} s after the cut")

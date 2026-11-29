@@ -11,6 +11,7 @@
  *       ../../esp32/node/main/node_logic.c ../../common/uart_proto/uart_proto.c -lm -o fuzz_setpoint
  *   ./fuzz_setpoint [iterations, default 300000] [seed, default 12345]
  */
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,25 +20,26 @@
 
 static const char *SEEDS[] = {
     /* as gateway/argogw/keeper.py publishes it */
-    "{\"v\": 1, \"machine\": \"heater_1\", \"var\": \"duty\", \"value\": 0.72, \"ttl_s\": 60, \"setpoint_id\": 9, "
-    "\"plan_id\": \"demo-plan-103820\", \"valid_until\": 1794822800891, \"mirror_of\": null, \"ts\": 1794821941456}",
+    ("{\"v\": 1, \"machine\": \"heater_1\", \"var\": \"duty\", \"value\": 0.72, \"ttl_s\": 60, \"setpoint_id\": 9, "
+     "\"plan_id\": \"demo-plan-103820\", \"valid_until\": 1794822800891, \"mirror_of\": null, \"ts\": 1794821941456}"),
     "{\"v\":1,\"machine\":\"pump_1\",\"var\":\"duty\",\"value\":1,\"setpoint_id\":65535,\"mirror_of\":null}",
     "{\"a\":\"\\\\\\\"x\",\"b\":-1e-3,\"c\":true,\"d\":false}",
 };
 /* bytes the mutations insert: JSON syntax, digits, escapes, control and high bytes */
 static const char ALPH[] = "{}[]\":,\\ 0123456789.-+eEnulltruefalsdy_\x01\xff";
 
-static unsigned long rng = 12345;
+/* uint64_t, not unsigned long: unsigned long is 32 bits on Windows (LLP64) */
+static uint64_t rng = 12345;
 static unsigned next(void)
 {
-    rng = rng * 6364136223846793005UL + 1442695040888963407UL; /* 64-bit LCG, deterministic */
+    rng = rng * 6364136223846793005ULL + 1442695040888963407ULL; /* 64-bit LCG, deterministic */
     return (unsigned)(rng >> 33);
 }
 
 int main(int argc, char **argv)
 {
     unsigned long iters = argc > 1 ? strtoul(argv[1], NULL, 10) : 300000UL;
-    if (argc > 2) rng = strtoul(argv[2], NULL, 10);
+    if (argc > 2) rng = (uint64_t)strtoull(argv[2], NULL, 10);
     const node_info *n = node_by_kid("esp32-01");
     if (!n) return 2;
     unsigned long ok = 0;

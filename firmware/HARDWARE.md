@@ -91,4 +91,27 @@ Do it twice, at 0.6 and 1.0 duty. YF-S201 parts differ by ±10 % from the datash
 
 **INA226.** Read the shunt's printed rating, e.g. "75 mV 50 A" = 1.5 mΩ. Then compare `P_heater` at full duty with a clamp meter's current × the supply voltage.
 
-**KSD301 polarity.** With the heater energised and the thermostat closed, PB10 must read low. Open the thermostat with the heat gun: PB10 must read high.
+**KSD301 polarity.** With the heater energised and the thermostat closed, PC0 (A5) must read low. Open the thermostat with the heat gun: PC0 must read high (`NODE1_CUTOFF_INPUT`, `NODE1_CUTOFF_TRIPPED_LEVEL 1` in `config/board_config_node1.h`).
+
+## Board bring-up (PlatformIO)
+
+The board code is `stm32/pio/` (STM32duino on `ststm32@20.0.0`). It compiles the portable, host-tested C (`stm32/node/app/`, `common/uart_proto/`) unchanged from where it lives. Run the host tests first (`tests/host/build.sh`): the board adds only pins and timing.
+
+**Toolchain.** `pip install platformio`. If `pio` is not on the PATH, every command below also works as `python -m platformio …`. Run them from `firmware/stm32/pio/`. The first build downloads the ARM GCC and the STM32duino core.
+
+| Environment | Board | What |
+|---|---|---|
+| `node1` | NUCLEO-F401RE | node 1 (site1): pump starts at 30 % in boot_safe |
+| `node1_pump_off` | NUCLEO-F401RE | node 1 with the pump held at 0 and reported as duty 0 (loop not filled yet) |
+| `node2` | NUCLEO-F401RE | node 2 (site2) |
+| `node1_f411re`, `node2_f411re` | NUCLEO-F411RE | same code, other Nucleo-64 |
+| `node1_f446re`, `node2_f446re` | NUCLEO-F446RE | same code, other Nucleo-64 |
+
+**First power-on, in this order.**
+1. `pio run -e node1_pump_off -t upload` over the board's ST-Link. The heater is not fitted, so its duty only drives the « chauffe » LED (PA8).
+2. `pio device monitor -e node1` (USART2 on the ST-Link virtual COM port, 115200). At boot the firmware logs every DS18B20 ROM ID it finds on PA0: map them with the procedure above.
+3. Status LEDs (`stm32/node/app/status_led.h`), one lit at a time: green blinking = boot_safe, green steady = remote, yellow steady = local_fallback, yellow blinking = vibration alarm, red blinking = a probe the mode needs is missing, red steady = SAFE (leak, or the KSD301 when fitted).
+4. Fill the loop, then `pio run -e node1 -t upload`. On the same serial port, `pumptest` steps the pump through its test duties and `stop` ends the test.
+5. Wire the ESP32 (UART table above) and check the chain from the laptop: `python scripts/demo.py hil` runs node 1 in the loop with the simulated rig, and `python scripts/demo.py scenario` runs the 8 demo steps.
+
+Build check without a board (29 Nov 2026, Windows): `python -m platformio run -e node1 -e node1_pump_off -e node2` → 3 succeeded; node 1 uses 67.9 kB flash (13 %) and 3.6 kB RAM.

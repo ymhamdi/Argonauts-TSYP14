@@ -32,7 +32,7 @@ from (a file on `main`, or the exact command that produced it) and its status:
 | S3 | Gateway checks | subject, signature, kid ↔ device ↔ machine, clock skew, open period, replay window, value checks against the contract | current `README.md` "Gateway (argogw)" | main |
 | S4 | Record period | 1 min in dev mode, 15 min in production | `gateway/argogw/config.py` lines 9–10 | main |
 | S5 | Hedera topic | testnet topic `0.0.11444106`, https://hashscan.io/testnet/topic/0.0.11444106 | `docs/hedera.md` | main |
-| S6 | Messages on the topic | **3,699** messages, of which **1,913** Merkle batch roots, **891** `pipe_12` settlements, **879** twin (`pipe_13`) settlements, 16 contract / key entries; last one at consensus `1795013896` (18 Nov 2026) | public mirror node, paged: `GET https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11444106/messages?limit=100&order=asc`, counted by `type` (18 Nov, 20:3x) | run 18 Nov |
+| S6 | Messages on the topic | **5,653** messages, of which **3,103** Merkle batch roots, **1,287** `pipe_12` settlements, **1,247** twin (`pipe_13`) settlements, 16 contract / key entries; last one seq 5653 at consensus `1795172216` (20 Nov 2026, 10:56:56 UTC) | public mirror node, paged: `GET https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11444106/messages?limit=100&order=asc`, counted by `type` (29 Nov) | run 29 Nov |
 | S7 | Verifier | `security/verify.py`: UNTOUCHED / TAMPERED against the Hedera root; one flipped byte in a copy of the DB → TAMPERED | `docs/hedera.md` "First live end-to-end run" | main |
 | S8 | Tamper demo | 3 rejects from `esp32-01`: `replay`, `bad_sig` ×2; DB copy TAMPERED | `docs/demo-checklist.md` row 2; `docs/runs/2026-11-17/README.md` | main |
 | S9 | Outages | Neo4j, Hedera or internet down: ingestion continues, the outbox sends later with the original period (runs of 15 Nov: Neo4j killed 92 s, drained 9 s after restart) | `docs/run.md` §6 | main |
@@ -111,7 +111,7 @@ from (a file on `main`, or the exact command that produced it) and its status:
 
 | # | Claim | Value | Source | Status |
 |---|---|---|---|---|
-| Q1 | Tests run | **403 passed**, 28 skipped, 0 failed (431 collected) | `python -m pytest -q <pkg>/tests` for security (153 / 4 skipped), gateway (157 / 5), dashboard (33 / 2), firmware (0 / 5), infra (7 / 8), aas (23 / 1), scripts (5 / 0), edge_ai (25 / 3) | run 18 Nov |
+| Q1 | Tests run | **410 passed**, 29 skipped, 0 failed (439 collected) | `python -m pytest -q <pkg>/tests` for security (153 / 4 skipped), gateway (157 / 5), dashboard (35 / 8), firmware (5 / 0), infra (7 / 8), aas (23 / 1), scripts (5 / 0), edge_ai (25 / 3). With `ARGO_NATS_SERVER` (nats-server 2.14.3) and the C host signer built: security 157 / 0, gateway 161 / 1, infra 15 / 0 | run 29 Nov, `main` @ `6a0be81` |
 | Q3 | Quick start | the clone, `uv venv`, `uv pip install … pytest …`, `gen_auth.py` and `keytool.py gen` lines ran in PowerShell on 18 Nov (a throwaway checkout of `main`); `sh infra/gen-certs.sh` ran in Git Bash (no `sh` on the PowerShell PATH); the test loop gave the Q1 result line for line. `demo.py start/sim/…` were **not** run for the README (capture skipped; one interrupted `start` only launched NATS) | this session's terminal | run 18 Nov |
 | Q2 | What the skips need | a `nats-server` binary (`ARGO_NATS_SERVER`), dev device keys, Hedera credentials, the C host builds, a C compiler + libsodium (virtual boards), torch, Playwright | the skip reasons printed by `pytest -rs` | run 18 Nov |
 

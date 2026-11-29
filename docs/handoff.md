@@ -15,8 +15,9 @@ git, chat or email.
   `meter_in_2.T_supply` (shared sensor). The STM32 reads that probe for the Peltier gate.
 - **Node 1 `present` bitmask**: bit0 `pump_1.vib_rms` (ADXL345), bit1 `teg_1.V_teg`. Bit clear =
   sensor not fitted (field ignored), bit set + `0xFFFF`/`0x8000` = no valid sample.
-- **Firmware rules** (all in `uart.md` §5): `local_fallback` heater **0.6** / pumps **0.6** /
-  Peltier **0.25**; `boot_safe` **0 / 0.3 / 0**; heater cut **59 °C**, release **57 °C**
+- **Firmware rules** (all in `uart.md` §5): `local_fallback` = the local thermostat schedule:
+  heater **1.0** at T_top ≤ 50 °C, 0 from 53 °C / pumps **0.6** / Peltier **0.5** from
+  T_cold ≥ 12 °C, 0 at 10 °C; `boot_safe` **0 / 0.3 / 0**; heater cut **59 °C**, release **57 °C**
   (KSD301 opens at 60 by itself); Peltier gates `T_drive` **45 / 46 °C** and `T_cold` **5 / 6 °C**.
   Pumps at 0.6 keep pipe_12 at 1.2 L/min, inside the YF-S201 range (metered settlements).
 - **Signing component**: build `firmware/esp32/sign_packet` with **`idf.py build` (ESP-IDF
