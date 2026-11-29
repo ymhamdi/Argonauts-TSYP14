@@ -40,7 +40,7 @@ sys.path.insert(0, str(SEC))
 from argosec.envelope import make_body, sign_envelope  # noqa: E402
 from argosec.envfile import load_env, repo_path  # noqa: E402
 from argosec.keys import DEFAULT_KEYS_DIR, load_signing_key  # noqa: E402
-from argosec.siteconfig import (CONTROL_MODES, device_machines, iter_machines, load_site,  # noqa: E402
+from argosec.siteconfig import (HEARTBEAT_MODES, device_machines, iter_machines, load_site,  # noqa: E402
                                  machine_index, resolve_machine)
 from argosec.window import window_estimates  # noqa: E402
 
@@ -113,7 +113,7 @@ def main(argv=None) -> int:
     ap.add_argument("--interval", type=float, default=5.0)
     ap.add_argument("--count", type=int, default=0, help="ticks to send (0 = forever)")
     ap.add_argument("--no-heartbeat", action="store_true", help="stop heartbeats (test offline detection)")
-    ap.add_argument("--mode", choices=CONTROL_MODES, default="remote",
+    ap.add_argument("--mode", choices=HEARTBEAT_MODES, default="remote",
                     help="control mode in the heartbeats of a real node (the twin sends none)")
     ap.add_argument("--attack", choices=["badsig", "replay", "wrongkey", "foreign", "lie-source"])
     ap.add_argument("--keys-dir", type=Path, default=DEFAULT_KEYS_DIR)

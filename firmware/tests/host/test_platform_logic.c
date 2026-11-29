@@ -1,6 +1,7 @@
 /* Host tests of the STM32 platform's portable decisions: status_led.c (node 1 LEDs, priority
  * red > yellow > green), relay_window.c (node 2 Peltier relay), and node_app's SAFE force_off
- * (the frames report the duties the outputs really have). */
+ * (leak while wet, overheat latched until reset; the frames report the duties the outputs
+ * really have and the reason in the flags; setpoints acked "interlock, applied 0"). */
 #include <math.h>
 #include <string.h>
 
@@ -84,38 +85,123 @@ static void test_relay_window(void)
     CHECK(relay_window_update(&w, 0.5, 0xFFFFF000u + 4999u) && !relay_window_update(&w, 0.5, 0xFFFFF000u + 5000u));
 }
 
-static void test_safe_force_off(void)
+static size_t tick1(node_app *a, uint32_t now, const node1_meas *m, up_tlm_node1 *t)
+{
+    uint8_t f[UP_MAX_FRAME];
+    size_t n = node_app_tick_node1(a, now, m, f, sizeof f);
+    CHECK(n && up_unpack_node1(f + UP_HEADER_LEN, f[5], t));
+    return n;
+}
+
+static up_ack setpoint(node_app *a, uint32_t now, uint16_t id, uint8_t idx, double duty)
+{
+    uint8_t in[UP_MAX_FRAME], payload[UP_LEN_SETPOINT], out[UP_MAX_FRAME];
+    up_setpoint sp = {id, idx, UP_VAR_DUTY, up_ratio_raw(duty), 60};
+    size_t k = up_frame_build(UP_TYPE_SETPOINT, (uint8_t)id, payload, (uint8_t)up_pack_setpoint(&sp, payload), in,
+                              sizeof in);
+    size_t n = node_app_rx(a, now, in, k, out, sizeof out);
+    up_ack ack = {0, UP_ACK_UNKNOWN, 0};
+    CHECK(n && out[3] == UP_TYPE_ACK && up_unpack_ack(out + UP_HEADER_LEN, out[5], &ack));
+    return ack;
+}
+
+/* SAFE, leak (node_app.h): every output 0 while the drip tray is wet, the reason in the flags,
+ * setpoints taken underneath but acked "interlock, applied 0"; off again by itself once dry */
+static void test_safe_leak(void)
 {
     ctl_config c;
     node_app a;
     ctl_config_node1(&c);
     node_app_init(&a, &c);
-    CHECK(!a.force_off);
-    uint8_t f[UP_MAX_FRAME];
-    node1_meas m = {150.0, false, 50.0, 49.0, 48.0, 47.0, 1.2, 50.0, 48.0, 24.0, false, NAN, false, NAN};
-    size_t n = node_app_tick_node1(&a, 0, &m, f, sizeof f);
+    CHECK(!a.force_off && a.trip == 0);
     up_tlm_node1 t;
-    CHECK(n && up_unpack_node1(f + UP_HEADER_LEN, f[5], &t));
+    node1_meas m = {150.0, false, 50.0, 49.0, 48.0, 47.0, 1.2, 50.0, 48.0, 24.0, false, NAN, false, NAN, true, false};
+    tick1(&a, 0, &m, &t);
     CHECK_EQ_INT(t.pump_duty, 3000);                     /* boot_safe pump 0.3 */
-    a.force_off = true;                                  /* SAFE (leak) */
-    n = node_app_tick_node1(&a, 1000, &m, f, sizeof f);
-    CHECK(n && up_unpack_node1(f + UP_HEADER_LEN, f[5], &t));
+    CHECK_EQ_INT(t.flags, 0);
+    CHECK_EQ_INT(t.present & UP_PRESENT_LEAK, UP_PRESENT_LEAK);
+    CHECK_EQ_INT(setpoint(&a, 500, 1, UP_IDX_PUMP, 0.6).status, UP_ACK_APPLIED);
+
+    m.leak = true;                                       /* wet */
+    tick1(&a, 1000, &m, &t);
+    CHECK(a.force_off && a.trip == UP_FLAG_TRIP_LEAK);
     CHECK_EQ_INT(t.pump_duty, 0);
     CHECK_EQ_INT(t.heater_duty, 0);
-    CHECK(fabs(ctl_applied(&a.ctl, CTL_PUMP) - 0.3) < 1e-9); /* the controller itself is unchanged */
+    CHECK_EQ_INT(t.flags, UP_FLAG_LEAK | UP_FLAG_TRIP_LEAK);
+    CHECK(strcmp(up_trip_name(t.flags), "leak") == 0);
+    CHECK_EQ_INT(t.mode, UP_MODE_REMOTE);                /* the control mode carries on underneath */
+    CHECK(fabs(ctl_applied(&a.ctl, CTL_PUMP) - 0.6) < 1e-9);
+    up_ack k = setpoint(&a, 1500, 2, UP_IDX_PUMP, 0.8); /* taken, but the output stays 0 */
+    CHECK_EQ_INT(k.status, UP_ACK_INTERLOCK);
+    CHECK_EQ_INT(k.applied, 0);
+    CHECK(fabs(ctl_applied(&a.ctl, CTL_PUMP) - 0.8) < 1e-9);
 
-    ctl_config_node2(&c);
+    m.leak = false;                                      /* dry: back by itself, on the latest plan */
+    tick1(&a, 2000, &m, &t);
+    CHECK(!a.force_off && a.trip == 0);
+    CHECK_EQ_INT(t.flags, 0);
+    CHECK_EQ_INT(t.pump_duty, 8000);
+    CHECK_EQ_INT(setpoint(&a, 2500, 3, UP_IDX_PUMP, 0.6).status, UP_ACK_APPLIED);
+
+    m.leak_fitted = false;                               /* not fitted: the GPIO is ignored */
+    m.leak = true;
+    tick1(&a, 3000, &m, &t);
+    CHECK(!a.force_off);
+    CHECK_EQ_INT(t.flags, 0);
+    CHECK_EQ_INT(t.present & UP_PRESENT_LEAK, 0);
+}
+
+/* SAFE, overheat: T_top above control.T_safe_trip (55 degC) latches until a reset (node_app_init) */
+static void test_safe_overheat(void)
+{
+    ctl_config c;
+    node_app a;
+    ctl_config_node1(&c);
     node_app_init(&a, &c);
+    CHECK(fabs(c.t_safe_trip - 55.0) < 1e-9);
+    up_tlm_node1 t;
+    node1_meas m = {150.0, false, 50.0, 49.0, 48.0, 47.0, 1.2, 50.0, 48.0, 24.0, false, NAN, false, NAN, true, false};
+    const double tops[] = {54.0, 55.0 /* at the limit: no trip */, NAN /* a missing probe never trips */, 54.9};
+    for (size_t i = 0; i < sizeof tops / sizeof tops[0]; i++) {
+        m.t_top = tops[i];
+        tick1(&a, (uint32_t)i * 1000, &m, &t);
+        CHECK(!a.force_off);
+    }
+    m.t_top = 55.01;                                     /* the probe in the kettle */
+    tick1(&a, 5000, &m, &t);
+    CHECK(a.force_off && a.trip == UP_FLAG_TRIP_OVERHEAT && a.overheat_latched);
+    CHECK_EQ_INT(t.flags, UP_FLAG_TRIP_OVERHEAT);
+    CHECK(strcmp(up_trip_name(t.flags), "overheat") == 0);
+    CHECK_EQ_INT(t.pump_duty, 0);
+    m.t_top = 50.0;                                      /* back in the tank: still latched */
+    tick1(&a, 120000, &m, &t);
+    CHECK(a.force_off);
+    CHECK_EQ_INT(t.pump_duty, 0);
+    m.leak = true;                                       /* both reasons: both bits, "leak" named first */
+    tick1(&a, 121000, &m, &t);
+    CHECK_EQ_INT(t.flags, UP_FLAG_LEAK | UP_FLAG_TRIP_LEAK | UP_FLAG_TRIP_OVERHEAT);
+    m.leak = false;
+    node_app_init(&a, &c);                               /* reset button: boot_safe, latch cleared */
+    tick1(&a, 122000, &m, &t);
+    CHECK(!a.force_off && !a.overheat_latched);
+    CHECK_EQ_INT(t.mode, UP_MODE_BOOT_SAFE);
+    CHECK_EQ_INT(t.pump_duty, 3000);
+
+    c.t_safe_trip = 0.0;                                 /* no T_safe_trip: no overheat SAFE */
+    node_app_init(&a, &c);
+    m.t_top = 58.0;
+    tick1(&a, 0, &m, &t);
+    CHECK(!a.force_off);
+
+    ctl_config_node2(&c);                                /* node 2: never in SAFE */
+    node_app_init(&a, &c);
+    uint8_t f[UP_MAX_FRAME];
     node2_meas m2 = {11.0, 1.2, 50.0, 46.0, 23.0};
-    up_setpoint sp = {1, UP_IDX_HEATER_OR_CHILLER, UP_VAR_DUTY, 5000, 60};
-    ctl_on_setpoint(&a.ctl, 0, &sp);
-    a.force_off = true;
-    n = node_app_tick_node2(&a, 1000, &m2, f, sizeof f);
+    size_t n = node_app_tick_node2(&a, 1000, &m2, f, sizeof f);
     up_tlm_node2 t2;
     CHECK(n && up_unpack_node2(f + UP_HEADER_LEN, f[5], &t2));
-    CHECK_EQ_INT(t2.chiller_duty, 0);
-    CHECK_EQ_INT(t2.pump_duty, 0);
-    CHECK_EQ_INT(t2.p_peltier, 0);
+    CHECK(!a.force_off);
+    CHECK_EQ_INT(t2.flags, 0);
 }
 
 /* pump_held (a bench build with the pump not armed): the frame reports pump 0, the heater duty as
@@ -128,7 +214,7 @@ static void test_pump_held(void)
     node_app_init(&a, &c);
     CHECK(!a.pump_held);
     uint8_t f[UP_MAX_FRAME];
-    node1_meas m = {150.0, false, 40.0, 39.0, 38.0, 37.0, 0.0, 40.0, 38.0, 24.0, false, NAN, false, NAN};
+    node1_meas m = {150.0, false, 40.0, 39.0, 38.0, 37.0, 0.0, 40.0, 38.0, 24.0, false, NAN, false, NAN, false, false};
     up_setpoint sp = {1, UP_IDX_HEATER_OR_CHILLER, UP_VAR_DUTY, 5000, 60}; /* heater 0.5 */
     ctl_on_setpoint(&a.ctl, 0, &sp);
     a.pump_held = true;
@@ -158,17 +244,17 @@ static void test_pump_test(void)
     node_app_init(&a, &c);
     CHECK(isnan(a.pump_test));
     uint8_t f[UP_MAX_FRAME];
-    node1_meas m = {150.0, false, 40.0, 39.0, 38.0, 37.0, 1.2, 40.0, 38.0, 24.0, false, NAN, false, NAN};
+    node1_meas m = {150.0, false, 40.0, 39.0, 38.0, 37.0, 1.2, 40.0, 38.0, 24.0, false, NAN, false, NAN, true, false};
     up_tlm_node1 t;
     a.pump_test = 0.75;
     size_t n = node_app_tick_node1(&a, 1000, &m, f, sizeof f);
     CHECK(n && up_unpack_node1(f + UP_HEADER_LEN, f[5], &t));
     CHECK_EQ_INT(t.pump_duty, 7500);
-    a.force_off = true;
+    m.leak = true; /* SAFE (leak) */
     n = node_app_tick_node1(&a, 2000, &m, f, sizeof f);
     CHECK(n && up_unpack_node1(f + UP_HEADER_LEN, f[5], &t));
     CHECK_EQ_INT(t.pump_duty, 0);
-    a.force_off = false;
+    m.leak = false;
     a.pump_held = true;
     n = node_app_tick_node1(&a, 3000, &m, f, sizeof f);
     CHECK(n && up_unpack_node1(f + UP_HEADER_LEN, f[5], &t));
@@ -179,7 +265,8 @@ int main(void)
 {
     test_leds();
     test_relay_window();
-    test_safe_force_off();
+    test_safe_leak();
+    test_safe_overheat();
     test_pump_held();
     test_pump_test();
     return test_summary("test_platform_logic");

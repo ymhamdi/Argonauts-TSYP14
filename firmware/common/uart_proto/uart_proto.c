@@ -45,6 +45,13 @@ const char *up_mode_name(uint8_t mode)
     }
 }
 
+const char *up_trip_name(uint8_t flags)
+{
+    if (flags & UP_FLAG_TRIP_LEAK) return "leak";
+    if (flags & UP_FLAG_TRIP_OVERHEAT) return "overheat";
+    return NULL;
+}
+
 static int16_t to_i16(double v, double scale)
 {
     if (!isfinite(v)) return UP_MISSING_I16;

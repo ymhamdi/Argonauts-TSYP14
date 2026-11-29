@@ -21,6 +21,7 @@ void ctl_config_node1(ctl_config *c)
     c->timeout_ms = 60000;            /* control.setpoint_timeout_s */
     c->t_clamp = 59.0;                /* heater_1.T_clamp */
     c->clamp_release_k = 2.0;
+    c->t_safe_trip = 55.0;            /* control.T_safe_trip (node_app: SAFE overheat, latched) */
 }
 
 void ctl_config_node2(ctl_config *c)
@@ -40,7 +41,8 @@ void ctl_config_node2(ctl_config *c)
     c->drive_release_k = 1.0;
     c->t_min_cold = 5.0;               /* tank_cold_1.T_min */
     c->cold_release_k = 1.0;
-    c->p_nominal_main = 60.0;          /* chiller_1.P_nominal */
+    c->p_nominal_main = 17.0;          /* chiller_1.P_nominal: TEC1-12706 at 6 V x 2.8 A */
+    c->flow_min = 1.0;                 /* meter_in_2.flow_range_min: no drive water, no chiller */
 }
 
 void ctl_init(ctl_state *s, const ctl_config *c)
@@ -51,7 +53,7 @@ void ctl_init(ctl_state *s, const ctl_config *c)
     s->ttl_ms = c->timeout_ms;
     s->main_inhibit = true; /* until the first valid reading says otherwise */
     s->fb_on = true;        /* the fallback band starts "on"; the first reading decides */
-    s->in.t_top = s->in.t_drive = s->in.t_cold = NAN;
+    s->in.t_top = s->in.t_drive = s->in.t_cold = s->in.flow = NAN;
     s->applied[CTL_MAIN] = 0.0;
     s->applied[CTL_PUMP] = c->boot_duty[CTL_PUMP];
 }
@@ -71,8 +73,9 @@ static void update_interlock(ctl_state *s)
         if (!isfinite(in->t_top) || in->t_top >= c->t_clamp) s->main_inhibit = true;
         else if (in->t_top <= c->t_clamp - c->clamp_release_k) s->main_inhibit = false;
     } else {
+        bool no_flow = c->flow_min > 0.0 && !(in->flow >= c->flow_min); /* also NAN */
         if (!isfinite(in->t_drive) || !isfinite(in->t_cold) || in->t_drive < c->t_drive_min ||
-            in->t_cold <= c->t_min_cold)
+            in->t_cold <= c->t_min_cold || no_flow)
             s->main_inhibit = true;
         else if (in->t_drive >= c->t_drive_min + c->drive_release_k && in->t_cold >= c->t_min_cold + c->cold_release_k)
             s->main_inhibit = false;

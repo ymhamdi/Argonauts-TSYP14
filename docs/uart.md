@@ -90,9 +90,9 @@ The last column is how the ESP32 turns the 5 samples of a window into the signed
 | # | Field | Type | Scale | Unit | Maps to | 5 s value |
 |---|---|---|---|---|---|---|
 | 1 | `t_ms` | `uint32` | 1 | ms | STM32 uptime (frame time; not sent to the laptop) | – |
-| 2 | `flags` | `uint8` | bit0 | bool | `heater_1.cutoff_tripped` (status bit: GPIO after the KSD301, debounced; bits 1–7 reserved, 0) | any |
+| 2 | `flags` | `uint8` | bit0 | bool | `heater_1.cutoff_tripped` (bit0, status bit: GPIO after the KSD301, debounced); bit1 = `tank_hot_1.leak` (drip-tray leak sensor, only if `present` bit2; any); bit2 / bit3 = SAFE on because of the **leak** / latched by **overheat** (the heartbeat's `trip`, §5.3; last frame); bits 4–7 reserved, 0 | any |
 | 3 | `mode` | `uint8` | 1 | – | node control mode (§5.2), sent in the heartbeat of every machine of the node | last |
-| 4 | `present` | `uint8` | bits | – | optional sensors fitted: bit0 `pump_1.vib_rms`, bit1 `teg_1.V_teg` (bits 2–7 reserved, 0) | – |
+| 4 | `present` | `uint8` | bits | – | optional sensors fitted: bit0 `pump_1.vib_rms`, bit1 `teg_1.V_teg`, bit2 `tank_hot_1.leak` (bits 3–7 reserved, 0) | – |
 | 5 | `P_heater` | `uint16` | 0.1 | W | `heater_1.P_heater` (**INA226** on the heater supply) | mean |
 | 6 | `duty` | `uint16` | 0.0001 | ratio | `heater_1.duty` (applied; 0 while `cutoff_tripped` or at the clamp, §5) | last |
 | 7 | `T_top` | `int16` | 0.01 | degC | `tank_hot_1.T_top` | mean |
@@ -316,7 +316,7 @@ A5 5A 01 20 05 08 07 00 02 01 4C 1D 3C 00 14 40
 | # | Field | Type | Scale | Unit | Maps to |
 |---|---|---|---|---|---|
 | 1 | `setpoint_id` | `uint16` | 1 | – | the setpoint answered |
-| 2 | `status` | `uint8` | 1 | – | `0` applied, `1` clipped, `2` refused by an interlock (e.g. heater while `cutoff_tripped`), `3` unknown machine/var |
+| 2 | `status` | `uint8` | 1 | – | `0` applied, `1` clipped, `2` refused by an interlock (e.g. heater while `cutoff_tripped`, any actuator in SAFE §5.3), `3` unknown machine/var |
 | 3 | `applied` | `uint16` | 0.0001 | ratio | duty actually applied |
 
 ```text ack
@@ -338,7 +338,14 @@ interlocks: a setpoint is a request, not a command. Hot side, three limits in a 
 
 Cold side: **the Peltier duty is forced to 0 while `T_drive < T_drive_min` (45 °C)**,
 `T_drive` being node 2's pipe inlet probe (`meter_in_2.T_supply`, same board), released
-at `T_drive_min + 1` (46 °C); also at `T_min` (5 °C) of the cold tank.
+at `T_drive_min + 1` (46 °C); also at `T_min` (5 °C) of the cold tank. On the rig as
+built (`ctl_config_node2`): also while the drive flow `meter_in_2.flow` is below
+`flow_range_min` (1.0 L/min). The Peltier is on a **relay** (TEC1-12706, 17 W when on):
+the board turns the applied duty into 10 s on/off windows, no on or off time under 1 s
+(`relay_window.c`), so its mean power is 17 W × duty.
+
+**SAFE (node 1, §5.3):** every actuator of the node at 0 while the drip-tray leak sensor
+reads wet, and latched from `T_top` > `control.T_safe_trip` (55 °C) until a reset.
 
 **Firmware summary (STM32, v4):**
 
@@ -348,6 +355,9 @@ at `T_drive_min + 1` (46 °C); also at `T_min` (5 °C) of the cold tank.
 | Heater while `cutoff_tripped` (KSD301 open, ≥ 60 °C) | duty 0 | contact closed again (≈ 50 °C) | `heater_1.T_max` |
 | Peltier gate on `T_drive` = `meter_in_2.T_supply` | < **45 °C** (`T_drive_min`) | ≥ **46 °C** | `chiller_1` params |
 | Peltier gate on `tank_cold_1.T_cold` | ≤ **5 °C** (`T_min`) | ≥ **6 °C** | `tank_cold_1` params |
+| Peltier gate on the drive flow `meter_in_2.flow` (rig as built) | < **1.0 L/min** (`flow_range_min`) | ≥ **1.0 L/min** | `meter_in_2` params |
+| SAFE (node 1, §5.3): leak sensor wet | every actuator 0 | sensor dry (by itself) | `tank_hot_1.leak` |
+| SAFE (node 1, §5.3): `T_top` > **55 °C** (`T_safe_trip`) | every actuator 0, **latched** | reset only | `control.T_safe_trip` |
 
 | Mode | Heater | Pumps | Peltier |
 |---|---|---|---|
@@ -397,7 +407,10 @@ permissions protect it); the STM32 clipping is what keeps the rig safe.
 * The 60 s timer restarts on every valid setpoint frame of the node; the keep-alive
   (every 10 s) means 6 lost setpoints in a row before the fallback. The next valid
   setpoint switches `local_fallback` back to `remote`. Only a reset returns to
-  `boot_safe`.
+  `boot_safe`; it also clears a latched overheat SAFE (§5.3).
+* A frame's `ttl_s` may shorten the timeout, never lengthen it (`control.c`): the jury demo
+  runs the keeper with `--ttl-s 30` (dev mode only) so a cut board falls back after 30 s;
+  the contract keeps `setpoint_timeout_s` 60.
 * Interlocks win in every mode: `cutoff_tripped` → heater duty 0; heater 0 from
   `T_clamp` (59 °C); Peltier 0 while `T_drive < T_drive_min` (45 °C); and the KSD301 cuts
   the heater by itself at 60 °C.
@@ -405,6 +418,29 @@ permissions protect it); the STM32 clipping is what keeps the rig safe.
   valid frame in every heartbeat of the node's machines (`{"mode": "remote"}`); the
   gateway shows it in `<machine>.status` (`docs/dashboard-api.md` §4). The twin
   (site3) has no STM32 and sends no mode.
+
+### 5.3 SAFE (STM32 safety stop, node 1)
+
+SAFE is **not a fourth mode**. It is the STM32's `force_off` (`node_app.c`, the only place it
+is decided): every output of the node at 0, on top of whatever mode runs. The mode, its
+60 s timer and the setpoints carry on underneath, so the node resumes its plan as soon as
+SAFE ends.
+
+| Trip | When | Ends | `flags` |
+|---|---|---|---|
+| `leak` | the drip-tray sensor (`tank_hot_1.leak`, `present` bit2) reads wet, debounced 2 s by the board | **by itself** once the sensor is dry | bit1 (wet) + bit2 |
+| `overheat` | `T_top` > `control.T_safe_trip` (55 °C); a missing reading never trips | **latched**: only a reset (button or power cycle → `boot_safe`) | bit3 |
+
+* Both can be on: both bits are set, and the heartbeat names `leak` first.
+* The frame's mode byte stays the control mode (0–2). The ESP32 turns a trip bit of the last
+  frame into the heartbeat `{"mode": "safe", "trip": "leak"}` (`window.c`); the gateway raises
+  `safety_trip` once per site and clears it when the heartbeat shows another mode
+  (`docs/dashboard-api.md`).
+* While SAFE is on, a setpoint is still taken by the controller (timer restarted) but answered
+  with status `2` and applied `0`: that is what the output does.
+* The frames report the duties the outputs really have (0), never the controller's.
+* `T_max_mpc` ≤ `T_safe_trip` < every heater's `T_clamp` (contract config check): a plan
+  inside the MPC bound never trips the node, and SAFE comes before the heater clamp.
 
 ## 6. Hardware answers (Haffouz, applied)
 

@@ -87,6 +87,7 @@ class DashState:
         self.verify: dict[str, dict] = {}                  # batch / settlement id -> verifier result
         self.verify_meta: dict[str, Any] = {"ran_at": None, "verdict": None, "error": None}
         self.tamper_demo: dict | None = None
+        self.sim24: dict | None = None                     # edge_ai 24 h simulation summary (NOT a measurement)
         self.demo_events: deque = deque(maxlen=40)
         self.gaps: dict[str, dict[str, dict]] = {}         # twin -> var -> {diff, threshold, measured, simulated, ts}
         self.cusum: dict[str, dict[str, dict]] = {}        # twin -> var -> {s, threshold, margin, ts}
@@ -240,15 +241,17 @@ class DashState:
         if machine not in self.idx:
             return False
         body = json.loads(d["body"]) if isinstance(d.get("body"), str) else {}
-        mode = (body.get("values") or {}).get("mode")
-        self.hb[machine] = {"rx": rx, "ts": body.get("ts"), "mode": mode if isinstance(mode, str) else None}
+        vals = body.get("values") or {}
+        mode, trip = vals.get("mode"), vals.get("trip")
+        self.hb[machine] = {"rx": rx, "ts": body.get("ts"), "mode": mode if isinstance(mode, str) else None,
+                            "trip": trip if isinstance(trip, str) and mode == "safe" else None}
         return True
 
     def _status(self, site, machine, d, rx) -> bool:
         if machine not in self.idx:
             return False
         self.status[machine] = {"online": bool(d.get("online")), "last_seen": d.get("last_seen"),
-                                "mode": d.get("mode"), "ts": d.get("ts") or rx, "rx": rx}
+                                "mode": d.get("mode"), "trip": d.get("trip"), "ts": d.get("ts") or rx, "rx": rx}
         return True
 
     # ------------------------------------------------------------------ proofs
@@ -337,6 +340,15 @@ class DashState:
             else:
                 self.active.pop(key, None)
             dedupe = f"{key}:{d.get('state')}:{d.get('ts')}"
+        elif t == "safety_trip":
+            # one per site: active while the node's STM32 is in SAFE (leak while wet, overheat
+            # latched until reset: docs/uart.md section 5.3)
+            key = f"{t}:{d.get('site') or site}"
+            if d.get("state") == "raised":
+                self.active[key] = a
+            else:
+                self.active.pop(key, None)
+            dedupe = f"{key}:{d.get('state')}:{d.get('ts')}"
         elif t == "settlement_mismatch":
             dedupe = f"{t}:{d.get('settlement')}"
         else:
@@ -408,18 +420,9 @@ class DashState:
                              "accepted": e.get("accepted", False)}, f"cfg:{e.get('ts')}")
             elif e.get("kind") == "tamper":
                 self.tamper_demo = e
-            elif e.get("kind") == "leak" and e.get("phase") in ("raised", "cleared"):
-                # node 1's leak sensor: the board's own SAFE stop, reported by its HIL bridge
-                site = e.get("site") or "site1"
-                key = f"leak:{site}"
-                a = {"type": "leak_detected", "state": e["phase"], "site": site, "machine": e.get("machine"),
-                     "ts": e.get("ts"), "severity": "critical" if e["phase"] == "raised" else "info",
-                     "source": "board"}
-                if e["phase"] == "raised":
-                    self.active[key] = a
-                else:
-                    self.active.pop(key, None)
-                self._alert(a, f"{key}:{e['phase']}:{e.get('ts')}")
+            # kind "leak" / "overheat" (the HIL bridge's reading of node 1's serial log): a journal entry
+            # only. The alert is the gateway's safety_trip, from the board's SIGNED heartbeat
+            # (docs/uart.md section 5.3): one source for SAFE, not an unsigned second one.
         self._touch()
 
     # ------------------------------------------------------------------ derived views
@@ -440,13 +443,13 @@ class DashState:
         best = None
         for m, h in self.hb.items():
             if self.idx[m]["site"] == site and h["mode"] and (best is None or h["rx"] > best[1]):
-                best = (h["mode"], h["rx"])
+                best = (h["mode"], h["rx"], h.get("trip"))
         if best:
-            return {"mode": best[0], "rx": best[1]}
+            return {"mode": best[0], "rx": best[1], "trip": best[2]}
         for m, s in self.status.items():
             if self.idx[m]["site"] == site and s.get("mode"):
-                return {"mode": s["mode"], "rx": s["rx"]}
-        return {"mode": None, "rx": None}
+                return {"mode": s["mode"], "rx": s["rx"], "trip": s.get("trip") if s["mode"] == "safe" else None}
+        return {"mode": None, "rx": None, "trip": None}
 
     def plan_view(self, p: dict, now_ms: int) -> dict:
         out = {}
@@ -486,6 +489,7 @@ class DashState:
             "plans": plans, "plan_stats": stats, "plan_count": self.plan_count, "planner": self.planner,
             "verify": self.verify, "verify_meta": self.verify_meta, "tamper_demo": self.tamper_demo,
             "demo_events": list(self.demo_events), "gaps": self.gaps, "cusum": self.cusum,
+            "sim24": self.sim24,
         }
 
     def series_snapshot(self) -> dict[str, list]:

@@ -169,7 +169,7 @@ static uint8_t pulse_n;
 
 static void leds(uint32_t now, bool probe_missing)
 {
-    led_inputs in = {app.ctl.mode, leak_on, probe_missing, mpu_ok && vib_now > NODE1_VIB_ALARM_MS2};
+    led_inputs in = {app.ctl.mode, app.force_off, probe_missing, mpu_ok && vib_now > NODE1_VIB_ALARM_MS2}; /* SAFE: leak or overheat */
 #if NODE1_LED_SINGLE
     bool lit = led_lit(status_led_single(&in), now);
     uint32_t since = now - pulse_from;
@@ -187,7 +187,7 @@ static void leds(uint32_t now, bool probe_missing)
 
 static const char *led_text(bool probe_missing)
 {
-    led_inputs in = {app.ctl.mode, leak_on, probe_missing, mpu_ok && vib_now > NODE1_VIB_ALARM_MS2};
+    led_inputs in = {app.ctl.mode, app.force_off, probe_missing, mpu_ok && vib_now > NODE1_VIB_ALARM_MS2}; /* SAFE: leak or overheat */
     led_state s = status_led(&in);
     if (s.red) return s.red == LED_STEADY ? "red (SAFE)" : "red blinking (probe missing)";
     if (s.yellow) return s.yellow == LED_STEADY ? "yellow (local_fallback)" : "yellow blinking (vibration)";
@@ -218,7 +218,7 @@ static void pump_write(double duty)
 
 /* bench pump test, typed on the ST-Link serial port (115200): "pumptest" steps the pump through
  * PUMPTEST_STEPS for PUMPTEST_STEP_MS each, then hands it back to the controller; "stop" ends it.
- * Refused when the pump is not armed. SAFE (leak) still stops it; the frames report the test duty. */
+ * Refused when the pump is not armed. SAFE (leak, overheat) still stops it; the frames report the test duty. */
 static const double PUMPTEST_STEPS[] = {0.5, 0.75, 1.0};
 #define PUMPTEST_N (sizeof PUMPTEST_STEPS / sizeof PUMPTEST_STEPS[0])
 #define PUMPTEST_STEP_MS 5000u
@@ -409,7 +409,8 @@ static void log_status(uint32_t now, bool probe_missing)
         Log.print(app.pump_test, 2);
         Log.print(')');
     }
-    if (app.force_off) Log.print(" SAFE: all outputs off");
+    if (app.force_off) Log.print((app.trip & UP_FLAG_TRIP_LEAK) ? " SAFE (leak): all outputs off"
+                                                                 : " SAFE (overheat, latched: reset): all outputs off");
     Log.print(" | uart tx=");
     Log.print(frames_tx);
     Log.print(" rx_ok=");
@@ -488,7 +489,7 @@ static void lcd_update(uint32_t now, double t_top, double t_return)
     if (note_text[0] && (int32_t)(note_until - now) > 0) lcd_set_line(0, note_text);
     else lcd_set_line(0, line);
     if (app.force_off) {
-        lcd_set_line(1, "LEAK! SAFE: off");
+        lcd_set_line(1, (app.trip & UP_FLAG_TRIP_LEAK) ? "LEAK! SAFE: off" : "HOT! SAFE: RESET");
     } else {
         long pump = lround(ctl_applied(&app.ctl, CTL_PUMP) * 100.0);
         long heat = lround(ctl_applied(&app.ctl, CTL_MAIN) * 100.0);
@@ -516,8 +517,7 @@ static void tick(uint32_t now)
     ambient_read(&amb, now);
     bool leak_raw = emu_fresh(now) ? (int32_t)(leak_cmd_until - now) > 0 : leak_v > NODE1_LEAK_THRESHOLD_V;
     leak_on = debounce_update(&leak_db, leak_raw, now, NODE1_LEAK_HOLD_MS);
-    app.force_off = leak_on; /* SAFE: every output off, and the frames report it */
-    node1_meas m;
+    node1_meas m = {}; /* node_app decides SAFE from m.leak and m.t_top (node_app.h): force_off after the tick */
     m.p_heater = NAN; /* no INA226 in this configuration (heater not fitted) */
     m.cutoff_tripped = false; /* NODE1_CUTOFF_FITTED 0: see board_config_node1.h */
 #if NODE1_CUTOFF_FITTED
@@ -536,6 +536,8 @@ static void tick(uint32_t now)
     m.vib_rms = vib_now;
     m.teg_fitted = false; /* the TEG is not fitted: PA1 is the leak sensor */
     m.v_teg = NAN;
+    m.leak_fitted = true; /* PA1, the drip-tray pad */
+    m.leak = leak_on;
     bool hil = emu_fresh(now);
     if (hil) { /* the rig's values for the sensors not read here (see "emu" above) */
         const double *e = emu.v;
@@ -574,7 +576,7 @@ static void tick(uint32_t now)
     probe_missing = app.ctl.mode != UP_MODE_BOOT_SAFE && isnan(m.t_top);
     lcd_update(now, m.t_top, m.t_return);
 #else
-    node2_meas m;
+    node2_meas m = {};
     m.t_cold = probe[probes_index("tank_cold_1.T_cold")];
     m.flow = flow_now;
     m.t_supply = probe[probes_index("meter_in_2.T_supply")];

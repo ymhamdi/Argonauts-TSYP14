@@ -7,6 +7,17 @@
  * sent as the missing marker, never 0), sets the PWM to node_app.ctl.applied[], and writes the
  * returned frame bytes to USART1. The STM32 -> ESP32 frame counter (seq) is shared by
  * telemetry and acks ("frame counter per direction", docs/uart.md section 2).
+ *
+ * SAFE (docs/uart.md section 5.3) is decided here and only here: force_off, set by the tick
+ * from the measurements, drives every output at 0 whatever control.c's mode. Node 1:
+ *   leak      the drip-tray sensor reads wet (leak_fitted && leak): force_off while it is wet,
+ *             off again by itself once it is dry (the platform debounces the GPIO)
+ *   overheat  T_top > control.T_safe_trip (55 degC; a missing T_top never trips): LATCHED until
+ *             a reset (node_app_init: reset button or power cycle -> boot_safe)
+ * The frames carry the reason in the flags (UP_FLAG_TRIP_LEAK / UP_FLAG_TRIP_OVERHEAT) next to the
+ * control mode, and the duties the outputs really have (0). Setpoints are still taken by the
+ * controller underneath (its mode and timer carry on), but acked with status 2 (interlock) and
+ * applied 0, because that is what the output does.
  */
 #ifndef ARGONAUTS_NODE_APP_H
 #define ARGONAUTS_NODE_APP_H
@@ -33,6 +44,8 @@ typedef struct {               /* node 1, one 1 Hz sample; NAN = missing */
     double vib_rms;            /* m/s2 */
     bool teg_fitted;           /* TEG fitted (present bit1) */
     double v_teg;              /* V */
+    bool leak_fitted;          /* drip-tray leak sensor fitted (present bit2) */
+    bool leak;                 /* leak sensor GPIO, debounced: true = wet (tank_hot_1.leak) */
 } node1_meas;
 
 typedef struct {               /* node 2, one 1 Hz sample; NAN = missing */
@@ -48,8 +61,11 @@ typedef struct {
     uint8_t tx_seq;  /* next STM32 -> ESP32 frame seq */
     up_decoder rx;   /* ESP32 -> STM32 */
     uint32_t acks_dropped; /* setpoint applied but its ack did not fit in the output buffer */
-    bool force_off;  /* hardware safety stop (SAFE: leak, KSD301): the platform drives every output at 0,
-                      * and the telemetry reports the duties actually applied (0), not the controller's */
+    bool force_off;  /* SAFE, set by every tick (see above): the platform drives every output at 0, and the
+                      * telemetry reports the duties actually applied (0), not the controller's. Read-only
+                      * for the platform */
+    uint8_t trip;    /* why force_off is on: UP_FLAG_TRIP_LEAK | UP_FLAG_TRIP_OVERHEAT, 0 = not in SAFE */
+    bool overheat_latched; /* node 1: T_top went above T_safe_trip since the last reset */
     bool pump_held;  /* the platform holds the pump at 0 (not armed: a bench build with no water in
                       * the loop): the telemetry reports pump duty 0, the other outputs as usual */
     double pump_test; /* bench pump test duty (0..1) the platform drives instead of the controller's,
@@ -59,7 +75,7 @@ typedef struct {
 void node_app_init(node_app *a, const ctl_config *cfg);
 
 /* control step with this sample, then the telemetry frame of the sample (t_ms = uptime).
- * Returns the frame length (41 node 1, 30 node 2), 0 if out is too small. */
+ * Updates force_off / trip first. Returns the frame length (41 node 1, 30 node 2), 0 if out is too small. */
 size_t node_app_tick_node1(node_app *a, uint32_t now_ms, const node1_meas *m, uint8_t *out, size_t cap);
 size_t node_app_tick_node2(node_app *a, uint32_t now_ms, const node2_meas *m, uint8_t *out, size_t cap);
 

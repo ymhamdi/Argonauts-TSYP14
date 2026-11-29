@@ -25,7 +25,7 @@ Where an answer is unknown and safety depends on it, the default is the safe sid
 | Flowmeter | YF-S201: 450 pulses/L (F = 7.5 × Q); PB3 (D3, 5 V tolerant), interrupt on falling edges, no internal pull | SHEET, node as built |
 | Pump | L298N channel A: IN1 PB5 (D4), IN2 PB4 (D5), ENA PB10 (D6) PWM 1 kHz, 12 V on the L298N | node as built |
 | Heater | not fitted; its duty drives the « chauffe » LED on PA8 (D7) | node as built |
-| Peltier PWM | PB4 (D5) 20 kHz + LC filter (PWM ripple wears a Peltier) | CHOSEN |
+| Peltier | node 2: TEC1-12706 at 6 V × 2.8 A (17 W) on a relay, PA6 (D12); the duty becomes 10 s on/off windows, no on or off time under 1 s (`relay_window.c`) | node as built, CHOSEN |
 | KSD301 status | PC817 optocoupler across the heater's + terminal: GPIO PC0 (A5) high = open = tripped, debounced 200 ms (not fitted) | CHOSEN |
 | INA226 shunt (heater) | 75 mV / 50 A external shunt (1.5 mΩ), 30 A range; BENCH: the shunt's printed value | SHEET |
 | Watchdog | IWDG 2 s | CHOSEN |

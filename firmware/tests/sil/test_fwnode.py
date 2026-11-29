@@ -64,9 +64,10 @@ def drive(fwnode, kid: str, lines: list[str]) -> list[str]:
     return r.stdout.splitlines()
 
 
-def node1(t_ms: int, t_top: float = 52.1) -> str:
-    #        p_heater cutoff t_top t_upper t_lower t_bot flow t_supply t_return t_amb vib v_teg
-    return f"S {t_ms} 165.2 0 {t_top} 51.0 50.2 49.9 1.21 52.0 50.1 24.0 1.4 0.6"
+def node1(t_ms: int, t_top: float = 52.1, leak: bool | None = None) -> str:
+    #        p_heater cutoff t_top t_upper t_lower t_bot flow t_supply t_return t_amb vib v_teg [leak]
+    tail = "" if leak is None else f" {int(leak)}"
+    return f"S {t_ms} 165.2 0 {t_top} 51.0 50.2 49.9 1.21 52.0 50.1 24.0 1.4 0.6{tail}"
 
 
 def setpoint(machine: str, value: float, sid: int, **extra) -> str:
@@ -141,7 +142,10 @@ def test_simulated_stm32_is_in_lockstep_with_control_c(fwnode, node):
 
     rng = random.Random(node)
     main, pump = ("heater_1", "pump_1") if node == 1 else ("chiller_1", "pump_2")
-    py = Stm32({main: {"type": "heater" if node == 1 else "chiller", "boot": 0.0}, pump: {"type": "pump", "boot": 0.3}})
+    # node 1 with its SAFE (overheat above control.T_safe_trip, latched; node_app.c): the walk crosses
+    # 55 degC, so both sides latch, and both are reset every 300 s (the reset button, fwnode "Z")
+    py = Stm32({main: {"type": "heater" if node == 1 else "chiller", "boot": 0.0}, pump: {"type": "pump", "boot": 0.3}},
+               T_safe_trip=55.0 if node == 1 else None)
     lines, expect = [], []
     a, drv, cold, cut = 50.0, 47.0, 11.0, False
 
@@ -153,6 +157,9 @@ def test_simulated_stm32_is_in_lockstep_with_control_c(fwnode, node):
 
     for k in range(5000):
         t_ms = T0 + 1000 * k
+        if k and k % 300 == 0:                             # the reset button, on both sides
+            lines.append("Z")
+            py.reset()
         if rng.random() < 0.1 and k % 400 <= 250:          # bursts, then silences: local_fallback
             for m in (main, pump):
                 v = round(min(1.0, max(0.0, rng.uniform(-0.1, 1.2))), 4)
@@ -163,6 +170,7 @@ def test_simulated_stm32_is_in_lockstep_with_control_c(fwnode, node):
             t_top, a = walk(a, 44.0, 62.0, 0.6)
             cut = (not cut) if rng.random() < 0.01 else cut
             lines.append(f"S {t_ms} 100 {int(cut)} {t_top} 50 49 48 1.2 50 48 24 nan nan")
+            py.check_safe(None if math.isnan(t_top) else t_top, None)    # after ctl_step, as node_app.c
             d = py.applied(main, T_top=None if math.isnan(t_top) else t_top, ksd301_open=cut)
         else:
             t_drive, drv = walk(drv, 42.0, 50.0, 0.4)
@@ -170,7 +178,7 @@ def test_simulated_stm32_is_in_lockstep_with_control_c(fwnode, node):
             lines.append(f"S {t_ms} {t_cold} 1.2 {t_drive} 46 23")
             d = py.applied(main, T_drive=None if math.isnan(t_drive) else t_drive,
                            T_cold=None if math.isnan(t_cold) else t_cold)
-        expect.append((py.mode, round(d, 4), round(py.applied(pump), 4)))
+        expect.append((py.ctl_mode, round(d, 4), round(py.applied(pump), 4)))   # the D line: mode underneath
     out = drive(fwnode, "esp32-01" if node == 1 else "esp32-02", lines)
     got = [(x.split()[3], float(x.split()[1]), float(x.split()[2])) for x in out if x.startswith("D ")]
     assert len(got) == len(expect)
@@ -178,3 +186,47 @@ def test_simulated_stm32_is_in_lockstep_with_control_c(fwnode, node):
             if e[0] != g[0] or abs(e[1] - g[1]) > 1e-4 or abs(e[2] - g[2]) > 1e-4]
     assert not diff, diff[:3]
     assert {m for m, _, _ in expect} == {"boot_safe", "remote", "local_fallback"}   # every mode was exercised
+    if node == 1:                                                  # SAFE was exercised, and so were the duties
+        assert py.T_safe_trip and any(e[2] == 0.0 for e in expect) and any(e[1] > 0 for e in expect)
+
+
+def _heartbeats(out: list[str]) -> list[dict]:
+    return [json.loads(json.loads(x.split(" ", 2)[2])["body"])["values"] for x in out
+            if x.startswith("P ") and x.split(" ", 2)[1].endswith("/heartbeat")]
+
+
+def test_node1_safe_leak_and_overheat_reach_the_signed_heartbeat(fwnode):
+    """SAFE through the whole C chain (docs/uart.md section 5.3): node_app's force_off -> the
+    frame's trip bits over the UART codec -> window.c -> a SIGNED heartbeat {"mode": "safe",
+    "trip": ...}; the outputs at 0, setpoints acked "interlock, applied 0"; a leak ends by itself
+    once dry, an overheat stays latched."""
+    _, _, key = fwnode
+    lines = [node1(T0 + i * 1000, leak=False) for i in range(2)]
+    lines += [setpoint("pump_1", 0.6, 1), node1(T0 + 2000, leak=False)]
+    lines += [node1(T0 + 3000 + i * 1000, leak=True) for i in range(2)]        # wet
+    lines += [setpoint("pump_1", 0.8, 2), node1(T0 + 5000, leak=True), f"W {T0 + 5000} 100"]
+    out = drive(fwnode, "esp32-01", lines)
+    d = [x for x in out if x.startswith("D ")]
+    assert d[2] == "D 0.0000 0.6000 remote"
+    assert d[3] == d[4] == d[5] == "D 0.0000 0.0000 remote"                    # SAFE: outputs 0, mode underneath
+    assert "A 2 2 0.0000" in out                                               # taken underneath, acked interlock
+    check_packets(out, key, "esp32-01", 100, sum(x.startswith("P ") for x in out))
+    hbs = _heartbeats(out)
+    assert hbs and all(h == {"mode": "safe", "trip": "leak"} for h in hbs)
+    tank = [json.loads(json.loads(x.split(" ", 2)[2])["body"])["values"] for x in out
+            if x.startswith("P ") and "/tank_hot_1/telemetry" in x]
+    assert tank and tank[0]["leak"] is True                                    # the signed leak bit (agg any)
+
+    # dry again: back by itself, on the latest setpoint (0.8)
+    lines2 = lines[:-1] + [node1(T0 + 6000 + i * 1000, leak=False) for i in range(5)] + [f"W {T0 + 10000} 200"]
+    out2 = drive(fwnode, "esp32-01", lines2)
+    assert [x for x in out2 if x.startswith("D ")][-1] == "D 0.0000 0.8000 remote"
+    assert all(h == {"mode": "remote"} for h in _heartbeats(out2))
+
+    # overheat: latched, also with the probe back below the trip
+    lines3 = [node1(T0 + i * 1000, leak=False) for i in range(2)] + [setpoint("pump_1", 0.6, 1)]
+    lines3 += [node1(T0 + 2000, t_top=55.5, leak=False)] + [node1(T0 + 3000 + i * 1000, leak=False) for i in range(3)]
+    lines3 += [f"W {T0 + 5000} 300"]
+    out3 = drive(fwnode, "esp32-01", lines3)
+    assert [x for x in out3 if x.startswith("D ")][-1] == "D 0.0000 0.0000 remote"
+    assert all(h == {"mode": "safe", "trip": "overheat"} for h in _heartbeats(out3))
