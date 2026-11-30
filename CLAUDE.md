@@ -25,11 +25,11 @@ Deadlines:
 
 | PR | What | State |
 |---|---|---|
-| #1 | outbox fix cherry-pick | redundant (main has `4042e69` via #3): close |
-| #2 | fuzz under zig, stale lines, board bring-up | to merge |
+| #1 | outbox fix cherry-pick | closed 30 Nov: redundant (main has `4042e69` via #3) |
+| #2 | fuzz under zig, stale lines, board bring-up | merged `ece1574` |
 | #3 | SAFE in one place (`force_off`) + ons2 merged | merged `9bc06c2` |
-| #4 | jury reset waits for the probe < T_safe_trip | to merge (missed #3) |
-| #5 | this file | to merge |
+| #4 | jury reset waits for the probe < T_safe_trip | merged `8cef73f` |
+| #5 | this file | merged `fe42f4b` |
 
 - SAFE (decision 1) is settled: leak = `force_off` while wet (auto-clears), overheat > 55 °C latched until reset; heartbeat `{"mode":"safe","trip":...}`; one alert `safety_trip`.
 - Demo TTL: contract keeps 60 s; `--ttl-s 30` is dev only.
@@ -40,7 +40,7 @@ Deadlines:
 - **New repo (work here):** github.com/ymhamdi/Argonauts-TSYP14 (private, created 29 Nov).
   - It is a full mirror of the old repo: all 20 branches have the same SHAs.
   - PR numbers under "History (old repo)" refer to the old repo. New-repo PRs: see "Update 30 Nov".
-- **New `main` = `6a0be81`.** It includes PR #14 and PR #15, both merged by Y on 29 Nov 16:05 UTC.
+- **`main` = `fe42f4b`** (30 Nov): old PR #14 + #15 (`6a0be81`, merged by Y 29 Nov) + new PRs #2-#5.
 - Old repo: github.com/ymhamdi/smart-provable-trigeneration_IASCHALLENGE_TSYP14. It is frozen; use it for reading only.
 
 ## History (old repo)
@@ -71,12 +71,17 @@ Deadlines:
 
 ## Running tests on Windows (this laptop)
 
-- **C host tests:** `CC="python -m ziglang cc" PY=python sh firmware/tests/host/build.sh`. `fuzz_setpoint.c` builds under zig once PR #2 is merged (before: 3 errors, so runs used a copy of `build.sh` without fuzz).
+- **C host tests:** `PYTHONPATH="$PWD/gateway;$PWD/security;$PWD/security/tools" CC="python -m ziglang cc" PY="$PWD/.venv/Scripts/python.exe" sh firmware/tests/host/build.sh`. `PY` must be the `.venv` Python: the system Python has no `jsonschema` and the Python checks fail. Fuzz builds under zig since PR #2.
+- **STM32 firmware:** `cd firmware/stm32/pio && python -m platformio run -e <env>` (PlatformIO is in the system Python). 7 envs: node1, node2, node1_pump_off, node{1,2}_f411re, node{1,2}_f446re.
 - **pytest:** set `PYTHONPATH` to the package folders, because the `.venv` editable installs point at the old path. `twin3d` tests take about 28 min.
-- **Baseline:**
-  - main: Python 408 passed / 30 skipped / 0 failed
-  - PR #15 C tests: stm32_app 103, board_config 35, platform_logic 70
-  - PR #15 pytest: dashboard 34/9, gateway 157/5, security 153/4
+- **Baseline (main `fe42f4b`, 30 Nov):**
+  - pytest: 436 passed / 29 skipped / 0 failed (gateway 165/5, security 160/4, dashboard 37/8, aas 23/1, edge_ai 25/3, infra 7/8, scripts 5, twin3d 14 in 4 min)
+  - C host: all PASS (uart 72, window 55+6, control 110, stm32_app 103, esp32_app 56, board_config 35, platform_logic 116, fuzz 300k, check_window 600 windows)
+  - PlatformIO: all 7 envs build
+- **Demo laptop traps** (local state in `gateway/data/demo/`, survives `demo.py stop`):
+  - `real.sites`: written by `demo.py hil` / `start --real`. While it says `site1,site2`, `sim`/`all` simulate only site3. Reset: `demo.py start --real ""`.
+  - `control.json` `leak` `{"id","secs"}` from `demo.py scenario` held the simulated node 1 in SAFE (fixed in `sim_nodes.py`: only `true` counts).
+  - Real esp32-01 left seq 1,031,828 in `argonauts.db`; the simulator's `security/keys/esp32-01.seq` is ~310k, so simulated site1 is rejected as replay on that DB. For a sim dry run use a fresh DB: `GATEWAY_DB=gateway/data/dryrun.db python scripts/demo.py all`. Don't bump the sim seq: it would push the DB past the real board's NVS counter.
 
 ## Facts the audit missed or got wrong
 
@@ -85,14 +90,14 @@ Deadlines:
 - The −21 % is heater energy only (5184→3999 Wh). Purchased electricity for cold went *up* (288→291 Wh), and the tariff is a placeholder. The deck slider applies the cut to cold electricity, which is wrong.
 - Settlements carry kWh in clear on Hedera (seq 5648), so "the ledger holds only the fingerprint" is false today.
 - The Hedera topic was idle from 20 Nov 10:56 UTC (5,653 messages) to 29 Nov; active again from msg #5654.
-- `platformio.ini` points to `docs/BOARD_BRINGUP.md`, which doesn't exist.
-- Demo TTL: `ons2` uses 30 s, not 20 s. Nobody has decided which.
+- ~~`platformio.ini` points to `docs/BOARD_BRINGUP.md`~~: fixed by PR #2.
+- Demo TTL: decided 30 Nov. The contract keeps 60 s; `--ttl-s 30` is dev only.
 - The fraud switch is software only (scenario step 4, overclaim +30 %).
 - "Régie" was found nowhere.
 
 ## Open decisions (NEXT_STEPS §4)
 
-1. **Rig:** present the prototype and keep the design rig as the simulated reference. SAFE must live in **one** place (ons2 mode code 3 vs PR #15 `force_off`).
+1. **Rig:** present the prototype and keep the design rig as the simulated reference. SAFE lives in one place: PR #15 `force_off` (decided 30 Nov, merged in #3).
 2. **What drove the prototype:** "our own STM32 firmware, the portable C compiled under PlatformIO".
 3. **Owners:** the README team table must match git.
 4. **Ledger:** hash-only + salted settlements by 3 Dec; no price before 5 Dec.
@@ -100,24 +105,19 @@ Deadlines:
 
 ## Next actions
 
-- **1 Dec** (item 1 is done: PR #15 is merged into the new main):
-  1. Merge or review PR #15.
-  2. Y pushes the audit results.
-  3. Reword the −21 %, "signed at the board" and the ledger wording.
-  4. Source the deck numbers.
-  5. Fix the stale lines.
-  6. Fix fuzz.
-  7. Do the STEG tariff run.
-  8. Commit a scrubbed excerpt of the HIL logs.
-  9. Cherry-pick the outbox fix.
-- **5 Dec:**
-  1. Settle SAFE and merge what's needed from ons2.
-  2. TLS CN fix.
-  3. Real ESP32 in the chain.
-  4. Hash-only settlements.
-  5. Cut the deck to 7:00 and do 3 rehearsals with `demo.py scenario`.
-  6. Time-sync check (213k `clock_skew` rejects on 18–19 Nov, cause unknown).
-  7. QR code to the topic.
+- **1 Dec** (done: PR #15 merged, stale lines + fuzz (#2), outbox fix (via ons2 in #3)):
+  1. Y pushes the audit results.
+  2. Reword the −21 %, "signed at the board" and the ledger wording.
+  3. Source the deck numbers.
+  4. Do the STEG tariff run.
+  5. Commit a scrubbed excerpt of the HIL logs.
+- **5 Dec** (done: SAFE settled and ons2 merged, #3; reflash the STM32s/ESP32s with it):
+  1. TLS CN fix.
+  2. Real ESP32 in the chain.
+  3. Hash-only settlements.
+  4. Cut the deck to 7:00 and do 3 rehearsals with `demo.py scenario`.
+  5. Time-sync check (213k `clock_skew` rejects on 18–19 Nov, cause unknown).
+  6. QR code to the topic.
 - **12 Dec:**
   1. Node 2 on its own STM32.
   2. A bill both factories sign.

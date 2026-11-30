@@ -539,7 +539,9 @@ class Simulator:
         self.twin_offset = float(ctl.get("twin_offset", self.twin_offset) or 0)
         plant = getattr(self, "plant", None)
         if plant is not None:
-            leak, kettle = bool(ctl.get("leak")), bool(ctl.get("kettle"))
+            # levels: only `true` counts. demo.py scenario's leak {"id", "secs"} is a pulse for the
+            # real board in HIL (virtual_board.py), not this simulated sensor
+            leak, kettle = ctl.get("leak") is True, ctl.get("kettle") is True
             if (leak, kettle) != (plant.leak, plant.kettle):
                 print(f"demo inputs: leak sensor {'WET' if leak else 'dry'}, T_tank probe "
                       f"{'in the kettle' if kettle else 'in the tank'}", flush=True)
