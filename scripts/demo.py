@@ -502,6 +502,8 @@ def cmd_tamper(a, R: L.Results) -> None:
                            and d.get("machine") == "heater_1"), mark)
     R.check(not leaked, "none of them on the verified feed", "argonauts.site1.heater_1.verified: genuine packets only")
     obs.close()
+    if getattr(a, "packets_only", False):          # pitch LIVE 1: the packet part only (the deck shows TAMPERED)
+        return
     # 4) edit a stored value in a COPY of the database -> Hedera root no longer matches
     if not L.db_query("SELECT 1 FROM batches WHERE state='anchored' LIMIT 1"):
         R.check(False, "database tamper check", "no anchored batch yet: run `demo.py sim` and wait 1-2 min")
@@ -1103,7 +1105,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nodes", help="comma list of sites (default site1,site2,site3)")
     p.add_argument("--real", metavar="SITES", default=None,
                    help="sites whose real boards send: not simulated (default: what start --real saved)")
-    sp.add_parser("tamper")
+    sp.add_parser("tamper").add_argument("--packets-only", action="store_true",
+                                         help="replayed / altered / forged packets only, skip the database-copy edit")
     sp.add_parser("overclaim").add_argument("--pct", type=float, default=30.0)
     p = sp.add_parser("netcut")
     p.add_argument("--site", default="site2", choices=SITES)

@@ -499,6 +499,23 @@
     return out;
   }
 
+  /** Reject reasons that mean someone tampered with a packet (not operational noise such as
+   *  clock_skew, late or bad_values): they open the "attack blocked" overlay. */
+  const ATTACK_REASONS = new Set(["bad_sig", "replay", "unknown_kid", "kid_mismatch", "machine_not_allowed",
+    "subject_mismatch", "source_mismatch", "malformed"]);
+  /** The current burst of attack rejects: consecutive ones less than `gapMs` apart, the newest
+   *  less than `gapMs` old. null when there is none. {start, last, n, counts{reason: n}, kids[]} */
+  function attackBurst(rejects, now, gapMs = 30000) {
+    const r = (rejects || []).filter((x) => x && ATTACK_REASONS.has(x.reason) && isNum(x.ts)).sort((a, b) => b.ts - a.ts);
+    if (!r.length || now - r[0].ts > gapMs) return null;
+    const burst = [r[0]];
+    for (let i = 1; i < r.length && burst[burst.length - 1].ts - r[i].ts <= gapMs; i++) burst.push(r[i]);
+    const counts = {};
+    burst.forEach((x) => (counts[x.reason] = (counts[x.reason] || 0) + 1));
+    return { start: burst[burst.length - 1].ts, last: r[0].ts, n: burst.length, counts,
+      kids: [...new Set(burst.map((x) => x.kid).filter(Boolean))] };
+  }
+
   function hashscanTopic(contract) {
     const h = contract.hedera || {};
     return h.topic ? `https://hashscan.io/${h.network || "testnet"}/topic/${h.topic}` : null;
@@ -508,7 +525,7 @@
     WAIT, NB, UNIT, VAR_FR, MODE_FR, TRIP_FR, STATE_FR, SETTLE_FR, VERDICT_FR, REJECT_FR, ACT_FR, isNum, fmt, num, pct,
     energy, power, time, period, ago, varLabel, machineLabel, quantityLabel, mean, soc, pipeHeat, heatColor,
     coldColor, lossPct, settleTone, alertText, alertTech, alertTone, alertSource, siteOnline, siteLastSeen,
-    siteStatus, value, timeline, pushPoint, column, nearest, hashscanTopic,
+    siteStatus, value, timeline, pushPoint, column, nearest, hashscanTopic, ATTACK_REASONS, attackBurst,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ArgoStore = api;
