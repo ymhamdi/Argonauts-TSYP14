@@ -190,3 +190,18 @@ test("mode safe: red site status, French alert text with the reason, timeline en
   assert.strictEqual(S.alertSource(up), "sécurité (SAFE)");
   assert.match(S.alertTech(up), /esp32-01 · mode safe · leak/);
 });
+
+test("attack burst: tampering rejects only, grouped while they keep coming", () => {
+  const now = 1_000_000;
+  const rj = (dt, reason, kid = "esp32-01") => ({ ts: now - dt, reason, kid });
+  assert.strictEqual(S.attackBurst([], now), null);
+  assert.strictEqual(S.attackBurst([rj(1000, "clock_skew"), rj(2000, "late"), rj(3000, "bad_values")], now), null);
+  assert.strictEqual(S.attackBurst([rj(31000, "bad_sig")], now), null);
+  const b = S.attackBurst([rj(1000, "bad_sig"), rj(1500, "clock_skew"), rj(2000, "bad_sig"), rj(2500, "replay"),
+    rj(90000, "bad_sig")], now);
+  assert.strictEqual(b.n, 3);
+  assert.deepStrictEqual(b.counts, { bad_sig: 2, replay: 1 });
+  assert.strictEqual(b.start, now - 2500);
+  assert.strictEqual(b.last, now - 1000);
+  assert.deepStrictEqual(b.kids, ["esp32-01"]);
+});

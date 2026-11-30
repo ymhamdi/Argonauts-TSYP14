@@ -262,6 +262,86 @@ a {
   cursor: pointer;
 }
 
+/* attack blocked: an overlay (fixed, over every screen) while tampered packets are being
+   rejected, readable from the back of a room; it closes 30 s after the last one, or on click */
+.attack {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  top: 96px;
+  transform: translateX(-50%);
+  width: min(1080px, 94vw);
+  padding: 22px 30px 24px;
+  border-radius: 14px;
+  background: #1a0a10;
+  color: #fff;
+  border: 3px solid #ff4d6a;
+  box-shadow: 0 0 0 9999px rgba(10, 4, 8, 0.45), 0 0 60px rgba(255, 77, 106, 0.55);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 28px;
+  align-items: center;
+}
+.attack[hidden] {
+  display: none;
+}
+.attack .shield {
+  grid-row: span 3;
+  width: 120px;
+  height: 120px;
+}
+.attack h2 {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #ff4d6a;
+}
+.attack .count {
+  font-size: 30px;
+  font-weight: 600;
+}
+.attack .count b {
+  font-size: 64px;
+  line-height: 1;
+  margin-right: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.attack .count b.bump {
+  animation: attack-bump 0.6s ease-out 1;
+}
+@keyframes attack-bump {
+  0% { color: #ff4d6a; }
+  100% { color: #fff; }
+}
+.attack .why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.attack .why span {
+  font-size: 22px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 77, 106, 0.18);
+  border: 1px solid rgba(255, 77, 106, 0.6);
+}
+.attack .why b {
+  margin-left: 8px;
+}
+.attack .kid {
+  white-space: nowrap;
+}
+.attack .foot {
+  grid-column: 1 / -1;
+  font-size: 20px;
+  color: #ffd0d8;
+  border-top: 1px solid rgba(255, 77, 106, 0.35);
+  padding-top: 12px;
+  margin-top: 6px;
+}
+
 /* ------------------------------------------------------------ screens */
 #screens {
   flex: 1 0 auto;

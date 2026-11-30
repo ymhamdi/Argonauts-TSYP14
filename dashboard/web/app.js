@@ -266,6 +266,31 @@
     $("nav-alerts").hidden = n === 0;
     $("nav-alerts").textContent = n;
   }
+  /** Tampered packets being rejected right now: a big overlay with a live counter (pitch, LIVE 1). */
+  let attackShown = 0;
+  function renderAttack() {
+    const el = $("attack");
+    const b = S.attackBurst(state.rejects, state.now);
+    if (!b || dismissed.has("attack:" + b.start)) {
+      el.hidden = true;
+      attackShown = 0;
+      return;
+    }
+    const bump = b.n !== attackShown;
+    attackShown = b.n;
+    const why = Object.entries(b.counts).map(([r, n]) => `<span>${esc(S.REJECT_FR[r] || r)}<b>×${esc(n)}</b></span>`).join("");
+    el.dataset.k = "attack:" + b.start;
+    el.innerHTML = `<svg class="shield" viewBox="0 0 24 24" fill="none" stroke="#ff4d6a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 9l6 6M15 9l-6 6"/></svg>
+      <h2>ATTAQUE BLOQUÉE</h2>
+      <div class="count"><b class="${bump ? "bump" : ""}">${esc(b.n)}</b>paquet${b.n > 1 ? "s" : ""} frauduleux rejeté${b.n > 1 ? "s" : ""} par la passerelle</div>
+      <div class="why">${why}</div>
+      <div class="foot">Signature Ed25519 vérifiée sur chaque paquet : aucun n'entre dans les données vérifiées${b.kids.length ? " · se présente comme <span class=\"kid\">" + esc(b.kids.join(", ")) + "</span>" : ""} · ${S.time(b.last)}</div>`;
+    el.hidden = false;
+  }
+  $("attack").addEventListener("click", () => {
+    if ($("attack").dataset.k) dismissed.add($("attack").dataset.k);
+    renderAttack();
+  });
   $("banner").addEventListener("click", (e) => {
     const k = e.target.closest("button[data-k]");
     if (k) {
@@ -1410,6 +1435,7 @@
     }
     renderFeed();
     renderBanner();
+    renderAttack();
     try {
       ({ vue: renderOverview, preuve: renderProof, tuyau: renderSettle, alertes: renderAlerts, ia: renderAI, jumeau: renderTwin, machines: renderAAS, site: renderSite })[screen]();
     } catch (e) {
