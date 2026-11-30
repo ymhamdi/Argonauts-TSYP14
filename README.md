@@ -16,7 +16,7 @@ A three-node rig turns waste heat into stored cold. An MPC decides when to heat 
 
 <div align="center">
 
-**3** nodes (2 measured + 1 twin) · **17** machines · a signed packet every **5 s** · **1,913** Merkle roots on Hedera · **−21 %** electricity vs a fixed plan¹ · **403** tests passing
+**3** nodes (2 measured + 1 twin) · **17** machines · a signed packet every **5 s** · **3,103** Merkle roots on Hedera · **−21 %** electricity vs a fixed plan¹ · **410** tests passing
 
 <sub>¹ 24 h simulated, placeholder tariff (not STEG). Every number on this page has a source in <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Screenshots: the simulated rig, 17–18 Nov 2026 (<a href="#labelled-honestly">what that means</a>).</sub>
 
@@ -54,7 +54,7 @@ The rig is three nodes. `contract/site.example.json` (v4) is the single source o
 |---|---|---|---|
 | `site1` · heat | the waste-heat source | heater, 4-layer hot tank, pump, outlet meter, ambient probe, thermoelectric generator | STM32 + ESP32 |
 | `site2` · cold | the consumer | Peltier chiller, cold tank, pump, inlet meter, ambient probe | STM32 + ESP32 |
-| `site3` · twin | a digital twin of both | the same machines, **simulated** | ESP32-S3 + screen |
+| `site3` · twin | a digital twin of both | the same machines, **simulated** | the laptop (`demo.py sim`) |
 
 - **Heat:** the heater stands in for a factory's waste heat. `pipe_12` carries hot water from site1 to site2.
 - **Cold:** the Peltier module **emulates an absorption chiller**. Its cold output is computed as `Q_cold = COP_used × Q_drive` and labelled "émulé (loi COP)".
@@ -147,7 +147,7 @@ A setpoint is a request, not a command. Three limits sit in a row on the hot sid
 
 `twin3d` renders this rig in 3D from the stack's own plant model, planner and proof chain. The engine adds no physics: 540 / 540 values match the planner's harness exactly.
 
-**In review:** it is not on `main` yet. See [pull request #10](https://github.com/ymhamdi/smart-provable-trigeneration_IASCHALLENGE_TSYP14/pull/10) (draft).
+On `main` since PR #10 of the old repo ([`twin3d/README.md`](twin3d/README.md)). The renders need `pybullet`.
 
 ---
 
@@ -276,7 +276,7 @@ ARGONAUTS, INSAT · IEEE IAS INSAT SBC. Roles as written in [`docs/handover/01_t
 | Hardware | Mohamed Amin Haffouz + Youssef El Mhamdi |
 | Security, networks, cloud, blockchain | Mayssam Hergli |
 
-The same handover notes that the Makeathon roster lists four members: Youssef El Mhamdi, Mayssam Hergli, Mohamed Amin Haffouz and Ons Sassi. The 138 commits on `main` are by Mayssam Hergli, Youssef El Mhamdi and Mohamed Amin Haffouz. `aas/` is Ons Sassi's code, integrated by Mayssam ([`aas/README.md`](aas/README.md)).
+The same handover notes that the Makeathon roster lists four members: Youssef El Mhamdi, Mayssam Hergli, Mohamed Amin Haffouz and Ons Sassi. The 157 commits on `main` (29 Nov) are by Mayssam Hergli, Youssef El Mhamdi and Mohamed Amin Haffouz. `aas/` is Ons Sassi's code, integrated by Mayssam ([`aas/README.md`](aas/README.md)).
 
 ---
 
