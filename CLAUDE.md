@@ -8,7 +8,7 @@ Context for continuing in the new repo. Written for Claude Code and for the team
 - STM32 nodes (portable C) run the thermal loop. An ESP32 signs telemetry with Ed25519 and sends it over NATS/MQTT TLS.
 - A gateway verifies the telemetry and anchors Merkle roots on Hedera (topic `0.0.11444106`). There are also settlements between sites.
 - An MPC planner (`edge_ai`), a digital twin (site3 + CUSUM, `twin3d`), a dashboard, and AAS + OPC UA complete the system.
-- `contract/site.json` **v4** is the live contract (hash `74f93bfb…`, Hedera msg #282). v3 is frozen in `contract/legacy/site.v3.json`.
+- `contract/site.json` **v4** is the live contract. Since PR #3 (prototype rig values) its hash is `3c7cc47f…`, anchored at gateway start (Hedera seq 5654-5657). v3 is frozen in `contract/legacy/site.v3.json`.
 
 Team, by git author:
 - **M** Mayssam Hergli (this laptop): trust layer, gateway, dashboard, demo, infra, contract, STM32 platform
@@ -21,11 +21,25 @@ Deadlines:
 - **5 Dec:** pitch, 7:00
 - **12 Dec:** final
 
+## Update 30 Nov (new repo)
+
+| PR | What | State |
+|---|---|---|
+| #1 | outbox fix cherry-pick | redundant (main has `4042e69` via #3): close |
+| #2 | fuzz under zig, stale lines, board bring-up | to merge |
+| #3 | SAFE in one place (`force_off`) + ons2 merged | merged `9bc06c2` |
+| #4 | jury reset waits for the probe < T_safe_trip | to merge (missed #3) |
+| #5 | this file | to merge |
+
+- SAFE (decision 1) is settled: leak = `force_off` while wet (auto-clears), overheat > 55 °C latched until reset; heartbeat `{"mode":"safe","trip":...}`; one alert `safety_trip`.
+- Demo TTL: contract keeps 60 s; `--ttl-s 30` is dev only.
+- Still open: phases 4-6 (HIL, ESP32 TLS CN + real ESP32, hash-only settlements), reflash STM32s/ESP32s with #3.
+
 ## Repo
 
 - **New repo (work here):** github.com/ymhamdi/Argonauts-TSYP14 (private, created 29 Nov).
   - It is a full mirror of the old repo: all 20 branches have the same SHAs.
-  - It has no PRs yet. The old PR numbers below refer to the old repo.
+  - PR numbers under "History (old repo)" refer to the old repo. New-repo PRs: see "Update 30 Nov".
 - **New `main` = `6a0be81`.** It includes PR #14 and PR #15, both merged by Y on 29 Nov 16:05 UTC.
 - Old repo: github.com/ymhamdi/smart-provable-trigeneration_IASCHALLENGE_TSYP14. It is frozen; use it for reading only.
 
@@ -57,7 +71,7 @@ Deadlines:
 
 ## Running tests on Windows (this laptop)
 
-- **C host tests:** `CC="python -m ziglang cc" PY=python sh firmware/tests/host/build.sh`. `fuzz_setpoint.c` fails under zig, so these runs used a copy of `build.sh` with the fuzz lines removed. The fuzz test has 3 errors: `:22-23` string concatenation, `:33` 64→32 bit, `:34` shift ≥ width.
+- **C host tests:** `CC="python -m ziglang cc" PY=python sh firmware/tests/host/build.sh`. `fuzz_setpoint.c` builds under zig once PR #2 is merged (before: 3 errors, so runs used a copy of `build.sh` without fuzz).
 - **pytest:** set `PYTHONPATH` to the package folders, because the `.venv` editable installs point at the old path. `twin3d` tests take about 28 min.
 - **Baseline:**
   - main: Python 408 passed / 30 skipped / 0 failed
@@ -70,7 +84,7 @@ Deadlines:
 - ESP32 TLS: `firmware/esp32/node/main/main.c:178-185` sets only the CA. Adding `.broker.verification.common_name = "nats"` (the SAN already has `DNS:nats`) removes the cert regeneration at each venue. It is a one-line change plus a reflash.
 - The −21 % is heater energy only (5184→3999 Wh). Purchased electricity for cold went *up* (288→291 Wh), and the tariff is a placeholder. The deck slider applies the cut to cold electricity, which is wrong.
 - Settlements carry kWh in clear on Hedera (seq 5648), so "the ledger holds only the fingerprint" is false today.
-- The Hedera topic has been idle since 20 Nov 10:56 UTC (5,653 messages).
+- The Hedera topic was idle from 20 Nov 10:56 UTC (5,653 messages) to 29 Nov; active again from msg #5654.
 - `platformio.ini` points to `docs/BOARD_BRINGUP.md`, which doesn't exist.
 - Demo TTL: `ons2` uses 30 s, not 20 s. Nobody has decided which.
 - The fraud switch is software only (scenario step 4, overclaim +30 %).
