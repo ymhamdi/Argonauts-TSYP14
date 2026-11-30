@@ -153,3 +153,18 @@ def test_simulator_reads_the_demo_inputs_from_control_json(tmp_path):
     sim.apply_control()
     assert sim.plant.rig.T == [54.0] * 4 and sim.plant.twin.T == [54.0] * 4
     assert sim.plant.modes()["esp32-01"] == "boot_safe" and not sim.plant.leak
+
+
+def test_scenario_leak_pulse_is_not_a_wet_sensor_for_the_simulator(tmp_path):
+    """demo.py scenario writes leak = {"id", "secs"}: a pulse for the real board in HIL
+    (firmware/tests/sil/virtual_board.py). Left in control.json, it must not hold the
+    simulated leak sensor wet (node 1 in SAFE for every later `demo.py sim`)."""
+    ctl = tmp_path / "control.json"
+    ctl.write_text(json.dumps({"leak": {"id": 1795096140842, "secs": 15}, "kettle": {"x": 1}}), encoding="utf-8")
+    sim = sim_nodes.Simulator.__new__(sim_nodes.Simulator)
+    sim.control, sim.nodes, sim.sites = ctl, [], ["site1"]
+    sim.overclaim_pct = sim.twin_offset = 0.0
+    sim.plant = proto()
+    sim.apply_control()
+    run(sim.plant, 10)
+    assert not sim.plant.leak and not sim.plant.kettle and sim.plant.trips() == {}

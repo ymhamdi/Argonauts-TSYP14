@@ -405,6 +405,11 @@ def cmd_sim(a, R: L.Results) -> None:
     sites = [s for s in (a.nodes.split(",") if a.nodes else list(SITES)) if s not in real]
     if real:
         R.info(f"real boards: {', '.join(real)} (not simulated); simulating {', '.join(sites) or 'nothing'}")
+        if getattr(a, "real", None) is None:   # remembered from an earlier start/hil: may be stale
+            silent = [s for s in real if s in KID and not _kid_sending(KID[s], 60)]
+            if silent:
+                R.info(f"WARNING: saved real boards {', '.join(silent)} sent nothing in 60 s; "
+                       f"to simulate them: python scripts/demo.py start --real \"\"")
     if not L.pid_of("sim"):        # two signers with one kid = replays/rejects: never simulate a live board
         live = [s for s in sites if _kid_sending(KID[s])]
         for s in live:
