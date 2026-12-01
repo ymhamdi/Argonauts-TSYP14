@@ -14,6 +14,11 @@ pointing at 127.0.0.1 is DNS rebinding: a web page reading the dashboard as same
 WebSocket upgrade with an Origin must come from the dashboard's own origin (Origin = Host), so
 no other web page open in the laptop's browser can read the live state. Static files are served
 from dashboard/web/ only (resolved path inside it, not a name prefix).
+
+Public (jury QR): keep it on localhost and put a tunnel in front (ngrok / cloudflared); pass the
+tunnel's name with --public-host so that one Host is accepted too. Read-only either way. Slow
+phones never hold up the others: frames go out to every client at once, and a client that can't
+take one within 2 s is dropped. At most MAX_CLIENTS WebSockets.
 """
 from __future__ import annotations
 
@@ -36,6 +41,8 @@ STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
                 ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml",
                 ".png": "image/png", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8"}
 LOOPBACK_NAMES = {"localhost", "127.0.0.1", "[::1]"}
+MAX_CLIENTS = 300
+SEND_TIMEOUT_S = 2.0
 
 
 def host_name(host: str) -> str:
@@ -78,10 +85,13 @@ def contract_view(dep: dict, env: dict[str, str]) -> dict:
 
 
 class Hub:
-    def __init__(self, state: DashState, web: Path, contract: dict, aas_loader, loopback_only: bool = True):
+    def __init__(self, state: DashState, web: Path, contract: dict, aas_loader, loopback_only: bool = True,
+                 public_hosts: tuple[str, ...] = (), max_clients: int = MAX_CLIENTS):
         self.state = state
         self.web = web.resolve()
         self.loopback_only = loopback_only          # False with --host 0.0.0.0 (LAN): any Host accepted
+        self.public_hosts = {host_name(h) for h in public_hosts}   # --public-host: the tunnel's name
+        self.max_clients = max_clients
         self.contract = contract
         self.aas_loader = aas_loader
         self.clients: set[asyncio.StreamWriter] = set()
@@ -112,13 +122,16 @@ class Hub:
 
     async def broadcast(self, msg: dict) -> None:
         frame = ws_frame(json.dumps(msg, separators=(",", ":"), default=str).encode())
-        for w in list(self.clients):
-            try:
-                w.write(frame)
-                await asyncio.wait_for(w.drain(), 5)
-            except (ConnectionError, asyncio.TimeoutError, RuntimeError):
-                self.clients.discard(w)
-                w.close()
+        await asyncio.gather(*(self._send(w, frame) for w in list(self.clients)))
+
+    async def _send(self, w, frame: bytes) -> None:
+        """One client; a slow one (phone on a weak link) is dropped, it never delays the others."""
+        try:
+            w.write(frame)
+            await asyncio.wait_for(w.drain(), SEND_TIMEOUT_S)
+        except (ConnectionError, asyncio.TimeoutError, RuntimeError):
+            self.clients.discard(w)
+            w.close()
 
     # ------------------------------------------------------------------ HTTP
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -137,11 +150,14 @@ class Hub:
         path = target.split("?", 1)[0]
         if method != "GET":
             return await self.respond(writer, 405, b"read-only", "text/plain")
-        if self.loopback_only and host_name(hdr.get("host", "")) not in LOOPBACK_NAMES:
+        host = host_name(hdr.get("host", ""))
+        if self.loopback_only and host not in LOOPBACK_NAMES and host not in self.public_hosts:
             return await self.respond(writer, 403, b"localhost only", "text/plain")
         if path == "/ws" and hdr.get("upgrade", "").lower() == "websocket":
             if not same_origin(hdr):
                 return await self.respond(writer, 403, b"cross-origin WebSocket refused", "text/plain")
+            if len(self.clients) >= self.max_clients:
+                return await self.respond(writer, 503, b"too many viewers, retry later", "text/plain")
             return await self.websocket(reader, writer, hdr)
         if path == "/api/state":
             body = json.dumps({"state": self.state.summary(), "contract": self.contract}, default=str).encode()
@@ -156,7 +172,8 @@ class Hub:
         await self.respond(writer, 200, f.read_bytes(), STATIC_TYPES.get(f.suffix) or mimetypes.guess_type(f.name)[0])
 
     async def respond(self, writer, code: int, body: bytes, ctype: str) -> None:
-        reason = {200: "OK", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed"}.get(code, "")
+        reason = {200: "OK", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
+                  503: "Service Unavailable"}.get(code, "")
         writer.write(f"HTTP/1.1 {code} {reason}\r\nContent-Type: {ctype}\r\nContent-Length: {len(body)}\r\n"
                      f"Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
                      f"Content-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; "

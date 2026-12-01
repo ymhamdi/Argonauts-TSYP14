@@ -101,3 +101,43 @@ def test_host_and_origin_helpers():
     assert same_origin({"host": "localhost:8080", "origin": "http://localhost:8080"})
     assert not same_origin({"host": "localhost:8080", "origin": "http://localhost:8081"})
     assert same_origin({"host": "localhost:8080"})
+
+
+WS = {"Upgrade": "websocket", "Connection": "Upgrade", "Sec_WebSocket_Key": "dGhlIHNhbXBsZSBub25jZQ=="}
+
+
+def test_public_host_behind_a_tunnel(hub):
+    """--public-host: the tunnel's name is accepted (page + same-origin WebSocket), other names still refused."""
+    tunnel = "abc.ngrok-free.app"
+    assert request(hub, "/", host=tunnel)[0] == 403
+    hub.public_hosts = {tunnel}
+    assert request(hub, "/", host=tunnel)[0] == 200
+    assert request(hub, "/ws", host=tunnel, Origin=f"https://{tunnel}", **WS)[0] == 101
+    assert request(hub, "/ws", host=tunnel, Origin="https://evil.example", **WS)[0] == 403
+    assert request(hub, "/", host="evil.example")[0] == 403
+
+
+def test_viewer_cap(hub):
+    hub.max_clients = 0
+    code, out = request(hub, "/ws", Origin="http://localhost:8080", **WS)
+    assert code == 503 and b"hello" not in out
+
+
+class SlowWriter(Writer):
+    async def drain(self) -> None:
+        await asyncio.sleep(60)                   # a phone that stopped reading
+
+
+def test_slow_viewer_is_dropped_without_delaying_the_others(hub, monkeypatch):
+    import argodash.server as srv
+    monkeypatch.setattr(srv, "SEND_TIMEOUT_S", 0.2)
+    fast, slow = Writer(), SlowWriter()
+    hub.clients = {fast, slow}
+
+    async def go():
+        t = asyncio.get_running_loop().time()
+        await hub.broadcast({"t": "state"})
+        return asyncio.get_running_loop().time() - t
+
+    took = asyncio.run(go())
+    assert took < 1 and b'"t":"state"' in fast.out and hub.clients == {fast}

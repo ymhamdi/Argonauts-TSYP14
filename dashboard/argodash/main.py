@@ -42,7 +42,7 @@ async def amain(a) -> None:
         log.warning("SQLite history: %s", e)
     aas_path = ROOT / "gateway" / "data" / "aas" / "aas.json"
     hub = Hub(state, WEB, contract_view(dep, env), lambda: S.load_aas(aas_path),
-              loopback_only=a.host in ("127.0.0.1", "localhost", "::1"))
+              loopback_only=a.host in ("127.0.0.1", "localhost", "::1"), public_hosts=tuple(a.public_host))
     server = await asyncio.start_server(hub.handle, a.host, a.port)
     log.info("dashboard on http://%s:%d", "localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host, a.port)
 
@@ -115,6 +115,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to open it from another device on the LAN")
     ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--public-host", action="append", default=[], metavar="NAME",
+                    help="also accept this Host (the tunnel's name, e.g. abc.ngrok-free.app); repeatable")
     ap.add_argument("--env-file", default=None, help="default infra/.env")
     ap.add_argument("--history", type=int, default=900, help="seconds of history loaded from SQLite at start")
     ap.add_argument("--verify-every", type=float, default=20.0, help="seconds between verifier runs")
