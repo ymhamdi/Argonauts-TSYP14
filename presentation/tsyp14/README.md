@@ -29,4 +29,13 @@ python presentation/tsyp14/render.py <out dir>        # review PNGs, don't commi
 
 Second speaker: `SPEAKERS.S2` at the top of the script in `src/deck.html`.
 
+## QR codes
+
+| Slide | QR | File |
+|---|---|---|
+| 4, step 4 | public dashboard, https://tables-dispersed-shiftless.ngrok-free.dev (works only while `scripts/public_dashboard.ps1` runs) | `src/qr-dashboard.svg` |
+| 10 | HashScan topic 0.0.11444106 | `src/qr-hashscan.svg` |
+
+New URL (another ngrok account): `pip install segno`, `python make_qr.py <url> src/qr-dashboard.svg`, `python build.py`.
+
 Every number on a slide has its source in that slide's notes (N).

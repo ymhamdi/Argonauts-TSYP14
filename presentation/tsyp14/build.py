@@ -3,7 +3,8 @@
     python presentation/tsyp14/build.py
 
 Edit src/deck.html, never index.html. The build inlines the fonts (fonts/*.woff2, SIL OFL 1.1,
-from @fontsource 5.0.18) as base64 and the HashScan QR code (src/qr-hashscan.svg). Stdlib only.
+from @fontsource 5.0.18) as base64 and two QR codes: HashScan (src/qr-hashscan.svg, slide 10) and the
+public dashboard (src/qr-dashboard.svg, slide 4; scripts/public_dashboard.ps1 -Qr remakes it). Stdlib only.
 """
 from __future__ import annotations
 
@@ -32,12 +33,15 @@ def main() -> None:
         faces.append(f'@font-face{{font-family:"{fam}";font-weight:{w};font-style:normal;font-display:block;'
                      f'src:url(data:font/woff2;base64,{b64}) format("woff2")}}')
     qr = (HERE / "src" / "qr-hashscan.svg").read_text(encoding="utf-8").strip()
-    for marker in ("/*@FONTS@*/", "<!--@QR@-->"):
+    qr_dash = (HERE / "src" / "qr-dashboard.svg").read_text(encoding="utf-8").strip()
+    for marker in ("/*@FONTS@*/", "<!--@QR@-->", "<!--@QR_DASH@-->"):
         if marker not in src:
             raise SystemExit(f"marker {marker} missing in src/deck.html")
-    out = src.replace("/*@FONTS@*/", "\n".join(faces)).replace("<!--@QR@-->", qr)
+    out = (src.replace("/*@FONTS@*/", "\n".join(faces)).replace("<!--@QR@-->", qr)
+           .replace("<!--@QR_DASH@-->", qr_dash))
     (HERE / "index.html").write_text(out, encoding="utf-8", newline="\n")
-    print(f"index.html: {len(out.encode('utf-8')) / 1024:.0f} KiB, {len(FONTS)} fonts, QR x{src.count('<!--@QR@-->')}")
+    print(f"index.html: {len(out.encode('utf-8')) / 1024:.0f} KiB, {len(FONTS)} fonts, "
+          f"HashScan QR x{src.count('<!--@QR@-->')}, dashboard QR x{src.count('<!--@QR_DASH@-->')}")
 
 
 if __name__ == "__main__":

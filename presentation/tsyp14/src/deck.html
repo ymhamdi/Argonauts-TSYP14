@@ -390,8 +390,8 @@ body.render #help,body.render #hud{display:none}
       <text x="220" y="566" text-anchor="middle" class="t-sub">verified data only</text>
     </g>
   </svg>
-  <div id="sysQr" class="qrwrap lay off" data-l="4"><!--@QR@--></div>
-  <div id="sysQrTxt" class="lay off" data-l="4">Scan now</div>
+  <div id="sysQr" class="qrwrap lay off" data-l="4"><!--@QR_DASH@--></div>
+  <div id="sysQrTxt" class="lay off" data-l="4">Watch it live</div>
 
   <div class="cap" id="sysCap"><span class="n">1</span><span class="t"></span></div>
 
@@ -400,7 +400,8 @@ body.render #help,body.render #hud{display:none}
     <p class="say"><b>1 · Say:</b> "Two plants, one pipe. Plant A has heat it throws away. Plant B pays to make cold."</p>
     <p class="say"><b>2 · Say:</b> "At each plant, an STM32 runs the thermal loop and the safety. The edge node signs every packet with Ed25519. Two meters count the same pipe, one at each end."</p>
     <p class="say"><b>3 · Say:</b> "A gateway checks every packet: signature, sender, replay, clock. The planner decides every five minutes. A digital twin runs beside the plant."</p>
-    <p class="say"><b>4 · Say:</b> "Each period becomes one fingerprint on Hedera, a public ledger. Scan the code: our messages arrive while we speak."</p>
+    <p class="say"><b>4 · Say:</b> "Each period becomes one fingerprint on Hedera, a public ledger. Scan the code: it opens our live dashboard, so you can watch the two demos on your phone. Tap Visit Site."</p>
+    <p class="do">QR = the public dashboard through ngrok (scripts/public_dashboard.ps1 must be running). Free ngrok shows a warning page first, hence "Tap Visit Site". Slide 10 keeps the HashScan QR.</p>
     <p class="do">Say "the edge node signs", never "the board signs", until a real ESP32 is in the chain.</p>
     <p class="src">Sites, machines, pipe_12, meter_out_1 / meter_in_2, site3 "simulated": contract/site.example.json (v4). Ed25519 envelope: contract/README.md §4. Gateway checks: docs/readme-facts.md S3. Every 5 min: control.decision_period_s = 300. Topic: docs/hedera.md.</p>
   </aside>
@@ -878,7 +879,7 @@ flowField("flowB", "s-close");
     ["#FF7A3D", "Plant A throws heat away. Plant B pays for cold. One pipe."],
     ["#5BC8FF", "STM32 runs the loop. The edge node signs. Two meters count the pipe."],
     ["#2EE6C5", "The gateway checks every packet. The planner decides every 5 min."],
-    ["#8B7CFF", "Each period's fingerprint goes on Hedera. Scan it now."]];
+    ["#8B7CFF", "Each period's fingerprint goes on Hedera. Scan: watch it live."]];
   const cap = document.getElementById("sysCap"), capN = cap.querySelector(".n"), capT = cap.querySelector(".t");
   const lays = [...document.querySelectorAll("#s-system .lay")];
   handlers["s-system"] = n => {
