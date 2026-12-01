@@ -1,5 +1,5 @@
-/* ARGONAUTS supervision, after an earlier dashboard by two of the authors (palette discipline, Barlow, quiet
-   labels, uPlot charts). Layout rules: CSS grid / flex with min-height and auto rows, no fixed
+/* ARGONAUTS supervision (palette discipline, Barlow, quiet labels, uPlot charts).
+   Layout rules: CSS grid / flex with min-height and auto rows, no fixed
    height on a content panel, no overflow:hidden on a text container, no absolute positioning
    for layout (only for overlays: tooltips). Checked by dashboard/tests/test_layout.py at
    1920x1080 and 1600x900 in both themes.

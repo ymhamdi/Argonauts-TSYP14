@@ -266,7 +266,6 @@ Each step prints PASS / FAIL lines. **Not re-run for this README.** The last ful
 
 ## Credits and AI use
 
-- **Dashboard look:** adapted from an earlier dashboard by two of the authors (palette, layout rules, components) ([`dashboard/README.md`](dashboard/README.md)).
 - **Vendored:** [uPlot](https://github.com/leeoniya/uPlot) 1.6.32 (MIT) and the [Barlow](https://fonts.google.com/specimen/Barlow) font (SIL OFL 1.1). Checksums in [`dashboard/web/vendor/README.md`](dashboard/web/vendor/README.md).
 - **Python:** PyNaCl, jsonschema, nats-py, neo4j, hiero-sdk-python, httpx, NumPy, SciPy, CVXPY (with HiGHS and OSQP), bcrypt, asyncua, basyx-python-sdk, cryptography, requests, pytest.
 - **Firmware:** ESP-IDF v5.5.6, libsodium.

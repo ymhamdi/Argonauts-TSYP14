@@ -5,11 +5,6 @@ chain up to Hedera, the AI's decisions, the twin, the machines (AAS) and every a
 French, light theme by default (projector) with a dark-theme switch, sized for the laptop (1600×900)
 and a projector (1920×1080).
 
-**Credit.** Look, layout rules and components come from an **earlier dashboard by two of the
-authors** ("dark cockpit": palette, Barlow font, quiet labels, colour only for what is
-abnormal, uPlot charts). Its MQTT transport, original screens and detail page were removed;
-data and screens are ARGONAUTS'.
-
 ## Run
 
 ```powershell

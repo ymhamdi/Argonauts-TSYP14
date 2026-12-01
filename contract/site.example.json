@@ -1,7 +1,7 @@
 {
   "version": 4,
-  "deployment": "argonauts-makeathon",
-  "description": "ARGONAUTS 3-node Makeathon rig (contract v4, from the hardware review): 2 real nodes sharing a hot-water pipe + 1 digital-twin node. Water stays below 60 degC: MPC bound 55, STM32 clamp 59, KSD301 thermostat 60.",
+  "deployment": "argonauts-demo",
+  "description": "ARGONAUTS 3-node demonstrator rig (contract v4, from the hardware review): 2 real nodes sharing a hot-water pipe + 1 digital-twin node. Water stays below 60 degC: MPC bound 55, STM32 clamp 59, KSD301 thermostat 60.",
   "carriers": [
     "heat",
     "cold",

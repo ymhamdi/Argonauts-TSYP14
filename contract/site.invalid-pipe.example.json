@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "deployment": "argonauts-makeathon",
+  "deployment": "argonauts-demo",
   "description": "INVALID on purpose: pipe_13 (virtual, heat) ends at site3.in_cold, which is declared as a cold port. The type-check must refuse the carrier mismatch.",
   "carriers": [
     "heat",
