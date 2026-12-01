@@ -10,7 +10,7 @@ contract/site.schema.json. Semantic rules ("type check", P = (A, L, tau)):
     numeric units; pipe_meter = flow [L/min], T_supply, T_return [degC]; ambient = T_amb
   * instances: known type (+ variant iff the type has variants); every required
     parameter present, no unknown parameter, unit == the type's unit, limits
-    (exclusive_min/min/max) and order rules hold (physical plausibility, after Ons's
+    (exclusive_min/min/max) and order rules hold (physical plausibility, after the AAS lead's
     integration_machines step 5), one ambient machine per site
   * variable kinds: `status` only for bool; `estimated` needs a formula (+ - * / over
     numbers and known parameters/variables, and `meter.<x>` = the pipe meter on the

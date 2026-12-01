@@ -1,4 +1,4 @@
-"""AAS (IEC 63278, basyx-python-sdk) built from contract/site.example.json (v4). Author: Ons Sassi.
+"""AAS (IEC 63278, basyx-python-sdk) built from contract/site.example.json (v4). Author: the AAS lead.
 
   * 1 AAS Type par machine_type du contrat (v4 : 7) : heater, tank, pump, chiller, pipe_meter, ambient, teg
       sous-modeles TechnicalData (template, parametres + unite) et OperationalData (template, variables)
@@ -130,7 +130,7 @@ def _energy_model(m: c3.Machine, model_version: str) -> model.Submodel:
         _prop(n, float, float(p["value"]), unit=p["unit"], quals=_param_quals(p)) for n, p in est.items()])
     return _sm(m.id, "EnergyModel", [
         _prop("ModelVersion", str, model_version),
-        # consigne de Mayssam : Identified = true des qu'un parametre porte estimated_by (rls)
+        # rule from the gateway/security lead: Identified = true des qu'un parametre porte estimated_by (rls)
         _prop("Identified", bool, bool(est)),
         _prop("Estimator", str, ",".join(sorted({p["estimated_by"] for p in est.values()}))),
         theta,

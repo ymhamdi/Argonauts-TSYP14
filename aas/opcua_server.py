@@ -1,5 +1,5 @@
 """Serveur OPC UA (asyncua) en LECTURE SEULE pour le contrat v4, alimente par le flux VERIFIE de la gateway.
-Author: Ons Sassi (nouvelle-version); integrated in aas/ for contract v4.
+Author: the AAS lead (nouvelle-version); integrated in aas/ for contract v4.
 
 Chemin : ESP32 -> NATS -> gateway (signature, machine, source, unites, horloge, rejeu) -> *.verified
          -> ce serveur (mapping AAS) -> UAExpert.  Jamais les sujets bruts *.telemetry.

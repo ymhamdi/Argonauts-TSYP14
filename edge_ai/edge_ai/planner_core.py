@@ -1,6 +1,6 @@
 """The planner's brain, transport-free: ingest verified windows, decide duties.
 
-Used by ``edge_ai.planner`` (NATS, the live stack) and ``edge_ai.harness`` (Mayssam's
+Used by ``edge_ai.planner`` (NATS, the live stack) and ``edge_ai.harness`` (the stack's
 PlantSim in-process). Stage 3 is pluggable: "persistence" (default; holds the last
 ambients over the horizon) or "gru" (only with a trained checkpoint and torch; not
 available yet: the planner refuses rather than silently falling back).

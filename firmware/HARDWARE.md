@@ -18,7 +18,7 @@ Where an answer is unknown and safety depends on it, the default is the safe sid
 | Item | Value | Source |
 |---|---|---|
 | STM32 board | any Nucleo-64 (F401RE / F411RE / F446RE: same pinout); BENCH: read the board's name | DOC: "Nucleo", USART2 = ST-Link |
-| ESP32 board, SDK | ESP32-DevKitC (WROOM-32), ESP-IDF v5.5.6 | DOC (handover A5, firmware README) |
+| ESP32 board, SDK | ESP32-DevKitC (WROOM-32), ESP-IDF v5.5.6 | DOC (design notes, firmware README) |
 | Link | 115200 8N1; STM32 USART1 PA9 TX / PA10 RX; ESP32 UART2 GPIO16 RX / GPIO17 TX | DOC (`docs/uart.md` §1) |
 | DS18B20 | one 1-Wire bus per node on PA0 (A0), 4.7 kΩ pull-up to 3.3 V, 12 bit | SHEET, CHOSEN (node as built) |
 | I2C1 | PB8 SCL (D15), PB9 SDA (D14), 100 kHz; node 1: BME280 0x76/0x77, LCD PCF8574 0x27/0x3F, MPU6050 0x68 (optional) | CHOSEN, SHEET |
@@ -63,7 +63,7 @@ The YF-S201 output is pulled up to its 5 V supply inside the meter. PB3 is 5 V t
 
 ## Before powering the heater: the KSD301's current (safety)
 
-The contract says `heater_1.P_nominal` = 300 W, and the handover says a 12 V heater. That is **25 A**.
+The contract says `heater_1.P_nominal` = 300 W, and the design notes say a 12 V heater. That is **25 A**.
 
 A KSD301's contacts are typically rated **10 A** (resistive, AC). Breaking 25 A DC through it would arc and weld the contacts, and a welded thermostat no longer cuts at 60 °C.
 
@@ -71,7 +71,7 @@ Pick one before the first power-on:
 1. **Contactor:** the KSD301 switches the coil of a relay or contactor rated for the heater's DC current (≥ 30 A DC), and the contactor's contacts carry the heater.
 2. **Lower current:** a heater and supply whose current stays under the KSD301's DC rating, e.g. a 24 V supply for 12.5 A. Check the rating printed on the part.
 
-Then test the cut before anything else (handover A7.3). Heat the KSD301 with a heat gun with the heater energised. It must open at about 60 °C and close again at about 50 °C, and `cutoff_tripped` must go true within 200 ms.
+Then test the cut before anything else (design notes). Heat the KSD301 with a heat gun with the heater energised. It must open at about 60 °C and close again at about 50 °C, and `cutoff_tripped` must go true within 200 ms.
 
 ## Bench procedures (BENCH)
 

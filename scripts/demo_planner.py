@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stand-in planner for the demo, until Haffouz's MPC runs: a fixed plan, sent as the
+"""Stand-in planner for the demo, until the edge_ai MPC runs: a fixed plan, sent as the
 `planner` NATS user exactly like the MPC will (docs/models.md).
 
     python scripts/demo_planner.py              # the demo plan every 5 min (decision_period_s)

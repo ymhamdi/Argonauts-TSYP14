@@ -1,7 +1,7 @@
 {
   "provenance": {
     "track": "PlantSim in-process",
-    "stack_ref": "origin/mayssam/integration",
+    "stack_ref": "origin/<integration branch>",
     "stack_commit": "2a1988e5ee045296f38c43cbbdad3a76e025d154",
     "head_commit": "8c1ee92039834a6d74169edac8cc1c223321fa59",
     "plantsim_files_identical_to_stack": true,
@@ -10,7 +10,7 @@
       "security/tools/rig_model.py"
     ],
     "keeper": "EMULATED outside PlantSim (edge_ai.harness.KeeperEmulation)",
-    "note": "recomputed after the run: the harness compared the simulator files with origin/main (contract v3); the run used the v4 files of origin/mayssam/integration, identical to origin/mayssam/integration @ 2a1988e"
+    "note": "recomputed after the run: the harness compared the simulator files with origin/main (contract v3); the run used the v4 files of origin/<integration branch>, identical to origin/<integration branch> @ 2a1988e"
   },
   "hours": 24.0,
   "seed": 7,

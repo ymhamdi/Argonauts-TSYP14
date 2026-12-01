@@ -1,4 +1,4 @@
-"""Physical model of the Makeathon rig, for the dev-mode simulator (sim_nodes.py).
+"""Physical model of the demonstrator rig, for the dev-mode simulator (sim_nodes.py).
 
 Energy-balanced: every watt the heater puts in is stored in the hot tank, lost to the
 room through UA_loss, or sent down pipe_12 (what meter_out_1 measures), at every 1 s
@@ -36,7 +36,7 @@ boot_safe, like the reset button). The control mode carries on underneath: setpo
 (the heartbeat's mode, with `trip`); `Stm32.ctl_mode` is the mode underneath.
 
 Profile "prototype" (`RigParams.prototype`, `PlantSim(profile="prototype")`): the rig as
-built for the Makeathon jury (18 Nov). Node 1: a 1 L thermos pre-filled with hot water,
+built for the live demonstration (18 Nov). Node 1: a 1 L thermos pre-filled with hot water,
 NO heating element (`virtual_heater`: heater_1's duty is still commanded, it lights the
 "heating" LED, but adds no heat), pump on an L298N, flowmeter 1, probes T_tank (= T_top)
 and T_ret1, leak sensor on the drip tray. Node 2: flowmeter 2, probes T_drive and T_ret2, a

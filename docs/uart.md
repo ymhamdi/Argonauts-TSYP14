@@ -1,6 +1,6 @@
 # STM32 ↔ ESP32 UART frames
 
-> **Status: decided 2026-11-15, updated 2026-11-16 for contract v4 (Haffouz's hardware
+> **Status: decided 2026-11-15, updated 2026-11-16 for contract v4 (the AI/forecasting lead's hardware
 > review: 4 hot-tank layers, `T_drive` = the pipe inlet probe, `P_peltier` estimated,
 > optional `vib_rms` and `teg_1.V_teg`, YF-S201 range, 55/59/60 °C limits).**
 > The hardware answers are in §6, the link, `Q_cold`, window and setpoint decisions in
@@ -283,7 +283,7 @@ COP, `COP_nominal` is updated in `site.json` and on the ESP32: new windows carry
 
 ## 5. Setpoint (ESP32 → STM32) and ack (STM32 → ESP32)
 
-The **planner** (Haffouz's MPC or fixed schedule, NATS user `planner`) **decides every
+The **planner** (the MPC or fixed schedule, NATS user `planner`) **decides every
 5 min** and publishes `argonauts.<site>.<machine>.setpoint_request`. The **setpoint
 keeper** (`python -m argogw.keeper`, NATS user `controller`, the only one allowed to
 publish setpoints) validates it against `site.json` and **republishes the current
@@ -442,7 +442,7 @@ SAFE ends.
 * `T_max_mpc` ≤ `T_safe_trip` < every heater's `T_clamp` (contract config check): a plan
   inside the MPC bound never trips the node, and SAFE comes before the heater clamp.
 
-## 6. Hardware answers (Haffouz, applied)
+## 6. Hardware answers (AI/forecasting lead, applied)
 
 | Question | Answer |
 |---|---|
@@ -458,7 +458,7 @@ SAFE ends.
 | Optional sensors | ADXL345 on pump_1 → `pump_1.vib_rms` (m/s²); TEG on the hot tank → `teg_1.V_teg` (V). Both optional, logged only: nothing depends on them. |
 | Limits | MPC 55 °C (`control.T_max_mpc`), STM32 clamp 59 °C (`T_clamp`), KSD301 60 °C (`T_max`); `cutoff_tripped` = the KSD301 contact (§5). |
 
-## 7. Decided (2026-11-15, decided by Mayssam, Haffouz to confirm on hardware)
+## 7. Decided (2026-11-15, decided by the gateway/security lead, the AI/forecasting lead to confirm on hardware)
 
 | # | Question | Decision |
 |---|---|---|
@@ -467,5 +467,5 @@ SAFE ends.
 | 3 | 5 s window | **mean** for temperatures, powers and flows; **last** for duty; `cutoff_tripped` = **true if true at any sample**. Per variable: §4 tables, §4.3, `docs/variables.md`. |
 | 4 | Setpoints | Controller republishes the current setpoint **every 10 s** (keep-alive; decisions still every 5 min). STM32 timeout **60 s** → **local thermostat schedule** (not all-off, §5.2). Mode `remote` / `local_fallback` / `boot_safe` in the frame and the heartbeat. Boot-safe before any setpoint: **heater 0, pumps 0.3, Peltier 0**. `cutoff_tripped` forces heater duty 0 whatever the setpoint (§5, §5.2). |
 
-To check on the hardware (Haffouz): the pins on the actual boards, the local fixed
+To check on the hardware (AI/forecasting lead): the pins on the actual boards, the local fixed
 schedule itself (§5.2), and that 115200 baud is clean over the wire length used.

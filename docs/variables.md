@@ -1,7 +1,7 @@
-# Machine variables (for Haffouz, Ons and Youssef Atig)
+# Machine variables (for the AI/forecasting, AAS and dashboard leads)
 
 The single list of what every machine sends, in which unit, and who uses it. It follows
-Haffouz's proposal (`docs/design/07_machine_variables_proposal.md`) plus the team
+The AI/forecasting lead's proposal (`docs/design/07_machine_variables_proposal.md`) plus the team
 additions (duty, cutoff, ambient, pipe meters, estimated `Q_cold`).
 
 **Source of truth: `contract/site.example.json` → `machine_types`.** This page explains
@@ -34,12 +34,12 @@ differs from the contract. Change the contract first (PR + team ping), then this
   it over UART ([`docs/uart.md`](uart.md)); the **ESP32** sends one signed packet per
   machine every 5 s. On node 3 (twin) the **ESP32-S3 model** produces every value,
   signed with `"source": "simulated"`. Sensor parts are the ones in
-  `docs/handover/04_hardware.md` and are *to confirm with Haffouz*.
+  `firmware/HARDWARE.md` and are *to confirm on the bench*.
 * **Used by**: `records` = gateway period records (avg/min/max, and kWh for every `W`
   variable), anchored on Hedera. `settlement` = pipe energy E_sent vs E_received.
   `twin` = twin-divergence alerts (site3 vs site1/site2, threshold per unit).
-  `RLS` / `MPC` / `PdM` = Haffouz's estimator, controller, predictive maintenance.
-  `KPI` = Ons's KPI formulas. `dashboard` = Youssef Atig (every variable is shown).
+  `RLS` / `MPC` / `PdM` = the estimator, controller, predictive maintenance.
+  `KPI` = the KPI formulas. `dashboard` = the dashboard (every variable is shown).
 * Every reading the gateway receives is checked against these tables: an unknown name,
   a number where `bool` is expected (or the reverse), or `duty` outside 0..1 is
   rejected as `bad_values` and never enters a record. A missing sensor is sent as
@@ -56,7 +56,7 @@ differs from the contract. Change the contract first (PR + team ping), then this
 | `ambient` | `ambient_1`, `ambient_2`, `ambient_3` (one per site) | esp32-01, esp32-02, esp32-03 |
 | `teg` | `teg_1` (site1) | esp32-01 |
 
-**Contract v4** (16 Nov, Haffouz's hardware review): 4 hot-tank layers, `T_drive` = the
+**Contract v4** (16 Nov, the AI/forecasting lead's hardware review): 4 hot-tank layers, `T_drive` = the
 pipe inlet probe (shared sensor), `P_heater` measured by an INA226, `P_peltier`
 estimated by default, optional `pump_1.vib_rms` and `teg_1.V_teg`, YF-S201 flow range,
 55 / 59 / 60 °C limits. Field-by-field changes: [last section](#renamed-and-added-in-v4).
@@ -108,7 +108,7 @@ Parameters (not live): `P_nominal` W (datasheet), `T_out_nominal` °C (design),
 
 ## `tank` / `hot_stratified`: hot buffer tank (node 1)
 
-Hot water rises: the rig has **4 layers** sensed (contract v4, Haffouz's hardware
+Hot water rises: the rig has **4 layers** sensed (contract v4, the AI/forecasting lead's hardware
 review; v3 had 3 with `T_mid`).
 
 | Variable | Unit | Kind | 5 s value | Produced by | Used by |
@@ -154,7 +154,7 @@ One variable for its function (flow), two for its health (power, vibration).
 Parameters: `flow_max` L/min, `P_nominal` W (datasheet), `duty_boot_safe` ratio = **0.3**
 (design: water keeps moving past the sensors before the first setpoint).
 
-**Decided (Haffouz):** the rig has exactly 2 flowmeters, one at each end of `pipe_12`.
+**Decided (AI/forecasting lead):** the rig has exactly 2 flowmeters, one at each end of `pipe_12`.
 
 | Variable | Physical sensor | In `site.json` |
 |---|---|---|

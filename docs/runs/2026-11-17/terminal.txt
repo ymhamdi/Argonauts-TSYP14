@@ -8,8 +8,8 @@ PASS  Neo4j reachable, constraints + indexes  bolt://... (local)
 PASS  Hedera testnet mirror node  https://hashscan.io/testnet/topic/0.0.11444106
 PASS  gateway started (dev mode, 1-minute periods)  pid 28216, log gateway/data/demo/gateway.log
 PASS  setpoint keeper started (controller user: 10 s keep-alive, stale after 15 min)  pid 29260
-PASS  edge_ai planner (Mhamdi's MPC, smart-provable-trigeneration_IASCHALLENGE_TSYP14) connected as planner  first plan 30 s after telemetry starts, then every 5 min; log gateway/data/demo/planner.log
-PASS  OPC UA server (Ons's aas/, user aas, verified feed only)  opc.tcp://<laptop>:4840/argonauts, log gateway/data/demo/opcua.log
+PASS  edge_ai planner (MPC, smart-provable-trigeneration_IASCHALLENGE_TSYP14) connected as planner  first plan 30 s after telemetry starts, then every 5 min; log gateway/data/demo/planner.log
+PASS  OPC UA server (aas/, user aas, verified feed only)  opc.tcp://<laptop>:4840/argonauts, log gateway/data/demo/opcua.log
 PASS  dashboard (read-only, NATS user dashboard)  open http://localhost:8080  (F11: full screen)
       no board sending yet: READY is printed by `demo.py sim` (or once the real boards send: demo.py status)
 PASS  start (49 s)

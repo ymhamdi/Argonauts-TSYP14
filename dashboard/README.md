@@ -5,10 +5,9 @@ chain up to Hedera, the AI's decisions, the twin, the machines (AAS) and every a
 French, light theme by default (projector) with a dark-theme switch, sized for the laptop (1600×900)
 and a projector (1920×1080).
 
-**Credit.** Look, layout rules and components come from the **CASSANDRA dashboard** ("dark
-cockpit": palette, Barlow font, quiet labels, colour only for what is abnormal, uPlot charts)
-built by the CASSANDRA team (AURORA ground segment: Youssef Mhamdi, data layer; Mayssam
-Hergli, presentation). Its MQTT transport, satellite screens and detail page were removed;
+**Credit.** Look, layout rules and components come from an **earlier dashboard by two of the
+authors** ("dark cockpit": palette, Barlow font, quiet labels, colour only for what is
+abnormal, uPlot charts). Its MQTT transport, original screens and detail page were removed;
 data and screens are ARGONAUTS'.
 
 ## Run
@@ -69,7 +68,7 @@ reasons and the tamper result, both offline), `gateway/data/aas/aas.json` (`pyth
 | d | Alertes | every alert in one list (settlement_mismatch, twin_divergence, twin_drift, rejects, cutoff_tripped, config refused), the active ones, the demo journal; the newest active alert also runs as a banner on every screen | all |
 | e | IA | planner kind, current plan (requested / applied / measured duty per actuator, accepted / refused), validity, board modes, MPC solve time and active rules (planner.log); hot tank layers with the 55 °C line; measured duties | `sim` (first plan), `netcut` (mode) |
 | f | Jumeau vs réel | per variable: measured vs twin prediction, gap and threshold; CUSUM on \|gap\| with its threshold (Part 2) | `divergence` |
-| g | Machines (AAS) | types → instances from Ons's AAS (`aas.json`): parameters with unit and source / estimated_by / to_measure, the type's variables | `demo.py aas` (rebuilds it) |
+| g | Machines (AAS) | types → instances from the AAS (`aas.json`): parameters with unit and source / estimated_by / to_measure, the type's variables | `demo.py aas` (rebuilds it) |
 | h | Détail par site | the dense site card (all values with their ids, KSD301, SOC with formula, last proof) and the pipe card, then per machine: live values with their tags and a chart (site1, site2, site3) | all |
 
 ## Layout rules

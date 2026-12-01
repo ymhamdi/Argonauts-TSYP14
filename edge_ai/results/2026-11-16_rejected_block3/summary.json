@@ -1,7 +1,7 @@
 {
   "provenance": {
     "track": "PlantSim in-process",
-    "stack_ref": "origin/mayssam/multi-node",
+    "stack_ref": "origin/<multi-node branch>",
     "stack_commit": "b795ab6f3bd874f46d5e6d70b1db196ce35fd217",
     "head_commit": "478ca11ade5f73e59e858175cd70a27b13103584",
     "plantsim_files_identical_to_stack": true,

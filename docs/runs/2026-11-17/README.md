@@ -1,6 +1,6 @@
-# Proof run, 17 Nov 2026 (04:02–04:20 local), branch `mayssam/dashboard`
+# Proof run, 17 Nov 2026 (04:02–04:20 local), the dashboard branch
 
-Simulated rig (3 nodes), Mhamdi's edge_ai MPC planner, Ons's OPC UA server, the dashboard,
+Simulated rig (3 nodes), the edge_ai MPC planner, the OPC UA server, the dashboard,
 native NATS, local Neo4j, Hedera testnet topic 0.0.11444106. Commands, from PowerShell:
 
 ```powershell
@@ -34,7 +34,7 @@ divergence, badconfig, status **PASS**. `drift` **FAIL** in `all`, then **PASS**
   after 59 s, no divergence on the hot tank, cleared at 129 s: **PASS**.
 
 The 83 % pipe_12 ÉCART during `netcut` is existing gateway behaviour: site2 sends nothing for the
-cut period, so it receives ≈ 0 (see `docs/overnight-report.md`).
+cut period, so it receives ≈ 0.
 
 ## New overview (`vue/`, 10:47–10:59)
 

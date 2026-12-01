@@ -1,5 +1,5 @@
 """Tests of the stack-facing planner: contract factory, the planner's model built from
-the stack's rig (security/tools/rig_model.py), Stage 2 identification on Mayssam's
+the stack's rig (security/tools/rig_model.py), Stage 2 identification on the stack's
 PlantSim, MPC safety rules (hard T_max_mpc ceiling), keeper emulation, the in-process
 harness and the NATS helpers. The simulator is imported unmodified."""
 
@@ -311,7 +311,7 @@ def test_plan_aims_above_the_stm32_thresholds_not_at_them(spec):
 
 def test_peltier_stays_available_in_plantsim(spec):
     """2 h in PlantSim from the warm start: the hot tank no longer coasts below the Peltier
-    release (Mayssam, 2026-11-16: tank coasting to ~44 degC), the STM32 never cuts the
+    release (gateway/security lead, 2026-11-16: tank coasting to ~44 degC), the STM32 never cuts the
     Peltier after the first decision, the cold tank stays in band."""
     r = run("mpc", 2.0, 7, T0, Tariff.load(), Tariff.load(CONFIG_DIR / "tariff.flat.json"))
     m = r["metrics"]

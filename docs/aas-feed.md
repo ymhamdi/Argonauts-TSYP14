@@ -1,4 +1,4 @@
-# Verified feed for the AAS / OPC UA adapter (for Ons)
+# Verified feed for the AAS / OPC UA adapter (for the AAS lead)
 
 Everything the adapter needs comes from NATS, already checked by the gateway. Read-only:
 the `aas` user may not publish anything.
@@ -6,7 +6,7 @@ the `aas` user may not publish anything.
 | | |
 |---|---|
 | Server | `tls://<laptop>:4222` (NATS over TLS), CA `infra/nats/certs/ca.pem` |
-| User | `aas`; password `NATS_PASS_AAS` in `infra/.env`: ask Mayssam (never in git or chat) |
+| User | `aas`; password `NATS_PASS_AAS` in `infra/.env`: ask the gateway/security lead (never in git or chat) |
 | Subscribe (per site: `site1`, `site2`, `site3`) | `argonauts.<site>.*.verified`, `argonauts.<site>.*.record`, `argonauts.<site>.proof.status`, `argonauts.site1.settlement` / `argonauts.site2.settlement`, `argonauts.site3.settlement_sim` |
 | Not allowed | raw `*.telemetry` (unchecked), wildcards across sites (`argonauts.*...`): subscribe site by site |
 

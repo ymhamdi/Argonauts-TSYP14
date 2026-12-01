@@ -2,12 +2,12 @@
 
 This folder is the agreement between firmware, gateway (trust layer), control and
 dashboard. Anything here changes for everybody: **open a PR and ping the team before
-editing.** Owner of the draft: trust layer (`mayssam/multi-node`). Section B2 of the
-handover ("Final decisions") wins over anything older.
+editing.** Owner of the draft: trust layer (the multi-node branch). The team's final
+decisions win over anything older.
 
 | File | What |
 |---|---|
-| `site.example.json` | The 3-node Makeathon deployment (**v4**, 16 Nov: Haffouz's hardware review; **18 Nov: the rig as built**, see below): machine types (variables + parameters, with units), sites, machines, the ESP32 that signs each machine, pipes. **Passes** the config check. The single canonical format. |
+| `site.example.json` | The 3-node demonstrator deployment (**v4**, 16 Nov: the AI/forecasting lead's hardware review; **18 Nov: the rig as built**, see below): machine types (variables + parameters, with units), sites, machines, the ESP32 that signs each machine, pipes. **Passes** the config check. The single canonical format. |
 | `site.invalid.example.json` | Demo 5: `chiller_1` needs a 75 °C drive (`T_drive_min`) but `pipe_12` delivers 55 °C from `tank_hot_1`. **Fails**. |
 | `site.invalid-pipe.example.json` | Virtual `pipe_13` carries heat into a *cold* port of site3 (`site3.in_cold`). **Fails** (carrier mismatch). |
 | `site.invalid-units.example.json` | `tank_hot_1.volume_m3` given in `L/min`. **Fails** (units are part of the contract). |
@@ -138,7 +138,7 @@ which type (and variant) it is, which board signs it, and its parameter values:
   or `estimated_by` (`rls`: the value is the prior, refined online by edge-ai). Optional
   `"to_measure": true` = a placeholder still to be measured on the rig (both tanks'
   `volume_m3` in v4).
-* **Plausibility** (Ons's step-5 compatibility rules, now part of this one type-check):
+* **Plausibility** (the AAS lead's step-5 compatibility rules, now part of this one type-check):
   required parameters present, no unknown parameter, `exclusive_min`/`min`/`max`, and
   order `rules` between parameters of the same unit (`T_out_nominal <= T_max`, ...).
 * Variables in `W` are integrated to kWh in records (`P_heater`, `P_pump`, `P_peltier`, `Q_drive`, `Q_cold`).
@@ -177,8 +177,8 @@ MQTT  argonauts/<site>/<machine>/telemetry   ==   NATS  argonauts.<site>.<machin
 | `esp32-01`, `esp32-02`, `esp32-03` | MQTT only | its own machines' `.telemetry`, `.heartbeat` (its own site only, no wildcards) | its own machines' `.setpoint` |
 | `gateway` | NATS | per site: `*.verified` (**only** the gateway), `*.record`, `*.status`, `proof.status`, `security.reject`, `alert`, `settlement` (measured) / `settlement_sim` (simulated) | per site: `*.telemetry`, `*.heartbeat` |
 | `controller` (setpoint keeper) | NATS | per site: `*.setpoint` (+ replies to requests) | per site: `*.setpoint_request` |
-| `planner` (Haffouz) | NATS | **only** `setpoint_request` of `heater_1`, `pump_1`, `chiller_1`, `pump_2` | per site: `*.verified`, `*.heartbeat`, `*.record`, `*.status`, `*.setpoint`, `proof.status`, settlements, `alert`; `_INBOX.>` (replies) |
-| `aas` (Ons's AAS / OPC UA adapter) | NATS | **nothing** | per site: `*.verified`, `*.record`, `proof.status`, `settlement` / `settlement_sim` |
+| `planner` (the AI/forecasting lead) | NATS | **only** `setpoint_request` of `heater_1`, `pump_1`, `chiller_1`, `pump_2` | per site: `*.verified`, `*.heartbeat`, `*.record`, `*.status`, `*.setpoint`, `proof.status`, settlements, `alert`; `_INBOX.>` (replies) |
+| `aas` (the AAS / OPC UA adapter) | NATS | **nothing** | per site: `*.verified`, `*.record`, `proof.status`, `settlement` / `settlement_sim` |
 | `dashboard` | NATS / WebSocket | **nothing** | `argonauts.>` **except** raw `*.telemetry` (denied: it reads `*.verified`) |
 | `devwatch` (bring-up: `scripts/watch_devices.py`, demo checks) | NATS | **nothing** | per site: raw `*.telemetry`, `*.heartbeat`, `*.verified`, `*.status`, `security.reject` |
 
@@ -343,6 +343,6 @@ compared only when both are fresh (≤ 15 s apart).
 * Batch: `{"v":1,"type":"batch","site":"site1","batch":"site1:<start>","start":<s>,"end":<s>,"n":4,"root":"<hex>","prev":"<hex|null>"}`
 * Settlement (status ok only): `{"v":1,"type":"settlement","id":"pipe_12:<start>","pipe":"pipe_12","start":<s>,"end":<s>,"sent_kwh":…,"received_kwh":…,"lambda":null,"sha256":"<hex>"}`
   (`"type":"settlement_sim"` for the twin).
-* Config (deployment file): `{"v":1,"type":"config","kind":"site","deployment":"argonauts-makeathon","sha256":"<hex>"}`
+* Config (deployment file): `{"v":1,"type":"config","kind":"site","deployment":"<deployment id>","sha256":"<hex>"}`
 * Key registry (one per device, at commissioning and after every key change):
   `{"v":1,"type":"config","kind":"key","kid":"esp32-01","alg":"ed25519","pubkey":"<b64>","site":"site1","source":"measured","machines":["ambient_1","heater_1",…],"date":"2026-11-13T09:29:56+00:00"}`

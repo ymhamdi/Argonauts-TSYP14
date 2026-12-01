@@ -1,4 +1,4 @@
-"""Flowmeters (Haffouz, decided): 2 flowmeters, one at each end of pipe_12.
+"""Flowmeters (AI/forecasting lead, decided): 2 flowmeters, one at each end of pipe_12.
 
 * pump_1 drives pipe_12: pump_1.flow_rate IS meter_out_1's flowmeter (shared_sensor).
   It is signed once (in meter_out_1); pump_1's record copies those readings and lists
