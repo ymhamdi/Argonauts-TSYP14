@@ -1,0 +1,549 @@
+% =====================================================================
+%  AS-IS to TO-BE paper (IEEE conference format) -- anonymous submission
+%  Compile with pdfLaTeX (Overleaf default). Self-contained: no image files.
+%  Every number comes from the project repository (main @ fe42f4b, 30 Nov 2026); sources in comments.
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.symbols}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\degC}{\,\textdegree{}C}
+% let text flow around the full-width floats
+\setcounter{dbltopnumber}{2}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+
+% ---- palette (validated): TO-BE = blue, AS-IS = neutral grey; ordinal blue ramp for stage status
+\definecolor{ours}{HTML}{257DE0}
+\definecolor{base}{HTML}{8C8C8C}
+\definecolor{rampA}{HTML}{84B9F3}
+\definecolor{rampB}{HTML}{257DE0}
+\definecolor{rampC}{HTML}{0F4A96}
+\definecolor{gridc}{HTML}{E7E7E7}
+\definecolor{axisc}{HTML}{C2C2C2}
+\definecolor{inkone}{HTML}{191919}
+\definecolor{inktwo}{HTML}{666666}
+\definecolor{lossc}{RGB}{176,32,32}
+
+\tikzset{
+  arr/.style={-{Stealth[length=1.8mm]}, semithick},
+  lab/.style={font=\scriptsize, align=center, inner sep=1.5pt},
+}
+\pgfplotsset{
+  chart/.style={
+    scale only axis, axis lines*=left,
+    axis line style={axisc, line width=0.4pt}, every tick/.style={axisc, line width=0.4pt},
+    major tick length=2pt, grid style={gridc, line width=0.3pt},
+    tick label style={font=\scriptsize, text=inktwo}, label style={font=\scriptsize, text=inktwo},
+    title style={font=\scriptsize\bfseries, text=inkone, at={(0,1)}, anchor=south west, inner xsep=0pt},
+    legend style={font=\scriptsize, text=inkone, draw=none, fill=none, legend columns=-1,
+                  /tikz/every even column/.append style={column sep=6pt}},
+    legend cell align=left,
+  },
+}
+
+\begin{document}
+
+\title{From AS-IS to TO-BE: A Staged Migration Path for Verifiable Inter-Factory Waste-Heat Exchange}
+
+% Anonymous submission: no author names or affiliation, per the challenge rules.
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{\textit{Affiliation withheld for anonymous review}}}
+\hypersetup{pdfauthor={}}
+
+\maketitle
+
+\begin{abstract}
+Factories that could share waste heat usually produce heat, cold and power separately, meter in isolation and reconcile
+energy by hand. We model this AS-IS process along three flows (energy, control and information) and four actors, and locate
+three losses: thermal (heat rejected), timing (cold bought when it is most expensive) and proof (figures that no neutral party
+can check). We then specify a TO-BE process in which recovered heat is stored and piped to drive a chiller, a predictive
+controller plans within limits each node enforces on its own, and every reading is signed at the node, settled between two
+meters every period and committed to a public ledger. A step-by-step correspondence and a gap analysis on ten aspects tag each
+TO-BE claim with its evidence. Rather than a single switch-over, we propose a four-stage migration in which each stage delivers
+value on its own: trusted metering first, then safe recovery and storage, then predictive control, then industrial
+integration. On a three-node testbed, replacing the AS-IS fixed schedule by predictive control kept the same service with
+23\,\% less heat input in a 24\,h simulation; replacing a fixed fallback by a local thermostat removed six-hour overheating;
+and on the live stack forged packets were rejected within 2.5\,s and an over-claim was flagged within one settlement period.
+We give acceptance criteria for each stage and state what remains unproven.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AS-IS/TO-BE analysis, process migration, industrial symbiosis, waste-heat recovery, measurement and verification,
+model predictive control, tamper-evident metering
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  stp/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, text width=2.35cm, minimum height=0.8cm, inner sep=2.5pt},
+  as/.style={stp, fill=gray!12},
+  tb/.style={stp, fill=ours!12},
+  loss/.style={font=\tiny\bfseries, text=lossc, align=center},
+  gain/.style={font=\tiny\bfseries, text=ours!75!black, align=center},
+  lanelab/.style={font=\scriptsize\bfseries, anchor=east, align=right, text width=2.0cm}]
+% ---------- (a) AS-IS
+\node[font=\small\bfseries, anchor=west] at (-2.4,1.0) {(a) AS-IS};
+\foreach \y/\l in {0/Factory A\\(heat), -1.15/Factory B\\(cold), -2.3/Coordination, -3.45/Audit side} {
+  \node[lanelab] at (-0.25,\y) {\l};
+  \draw[gray!35] (-2.4,\y-0.575) -- (17.2,\y-0.575);
+}
+\draw[gray!35] (-2.4,0.575) -- (17.2,0.575);
+\node[as] (a1) at (1.3,0) {Run the process};
+\node[as] (a2) at (4.2,0) {Reject heat to the air};
+\node[as] (a3) at (10.0,0) {Read its own meter};
+\node[as] (b1) at (1.3,-1.15) {Buy grid power};
+\node[as] (b2) at (4.2,-1.15) {Run electric chillers, incl.\ peak hours};
+\node[as] (b3) at (10.0,-1.15) {Read its own meter};
+\node[as] (c1) at (7.1,-2.3) {Fixed schedule per site};
+\node[as] (d1) at (12.9,-3.45) {Reconcile by hand, editable files};
+\node[as] (d2) at (15.8,-3.45) {Audit later: rebuild evidence};
+\draw[arr, gray] (a1) -- (a2); \draw[arr, gray] (b1) -- (b2);
+\draw[arr, gray] (a3.east) -| (d1.north);
+\draw[arr, gray] (b3.east) -| ([xshift=-4pt]d1.north);
+\draw[arr, gray] (d1) -- (d2);
+\node[loss, anchor=west] at ($(a2.east)+(0.12,0)$) {thermal loss};
+\node[loss, anchor=west] at ($(b2.east)+(0.12,0)$) {timing loss};
+\node[loss, anchor=east] at ($(d1.west)+(-0.12,0)$) {proof loss};
+\node[loss, anchor=west] at ($(c1.east)+(0.12,0)$) {no forecast};
+% ---------- (b) TO-BE
+\begin{scope}[yshift=-5.6cm]
+\node[font=\small\bfseries, anchor=west] at (-2.4,1.0) {(b) TO-BE};
+\foreach \y/\l in {0/Factory A\\(heat), -1.15/Factory B\\(cold), -2.3/Coordination, -3.45/Audit side} {
+  \node[lanelab] at (-0.25,\y) {\l};
+  \draw[gray!35] (-2.4,\y-0.575) -- (17.2,\y-0.575);
+}
+\draw[gray!35] (-2.4,0.575) -- (17.2,0.575);
+\node[tb] (ta1) at (1.3,0) {Recover \& store heat};
+\node[tb] (ta2) at (4.2,0) {Pump through a metered pipe};
+\node[tb] (ta3) at (10.0,0) {Node signs every 5\,s};
+\node[tb] (tb1) at (4.2,-1.15) {Drive an absorption chiller};
+\node[tb] (tb3) at (10.0,-1.15) {Node signs every 5\,s};
+\node[tb] (tc1) at (7.1,-2.3) {MPC plans every 5\,min};
+\node[tb] (tc2) at (12.9,-2.3) {Check \& settle each period};
+\node[tb] (tc3) at (15.8,-2.3) {Anchor root on a public ledger};
+\node[tb] (td1) at (15.8,-3.45) {Anyone verifies, any time};
+\draw[arr] (ta1) -- (ta2); \draw[arr] (ta2) -- (tb1);
+\draw[arr, dashed] (tc1.north) |- node[lab, pos=0.25, left]{setpoints} (ta2.east);
+\draw[arr, dashed] (tc1.north) |- (tb1.east);
+\draw[arr] (ta3.east) -| (tc2.north);
+\draw[arr] (tb3.east) -| ([xshift=-4pt]tc2.north);
+\draw[arr] (tc2) -- (tc3);
+\draw[arr] (tc3) -- (td1);
+\node[gain, anchor=north] at ($(ta1.south)+(0,-0.06)$) {heat reused};
+\node[gain, anchor=north] at ($(tc1.south)+(0,-0.06)$) {time-shifted, safe offline};
+\node[gain, anchor=east] at ($(tc2.west)+(-0.12,0)$) {proof attached};
+\end{scope}
+\end{tikzpicture}}
+\caption{Swimlane view of the two processes. (a) AS-IS: heat is rejected, cold is bought, and each party's meter is reconciled
+by hand, giving the thermal, timing and proof losses. (b) TO-BE: heat is stored and piped to drive the chiller, a predictive
+controller plans within node-enforced limits, and both meters are signed, settled and anchored.}
+\label{fig:lanes}
+\end{figure*}
+
+Exchanging waste heat between neighbouring plants is a classic form of industrial symbiosis~\cite{chertow2000}, and
+combined cooling, heating and power raises the useful share of primary energy over separate production~\cite{wu2006cchp}.
+Yet the exchange rarely happens. Part of the reason is technical: heat and cold demand do not coincide in time. Part is
+contractual: each party owns one of the two meters, and nothing neutral settles a disagreement. An energy-performance
+programme under ISO~50001~\cite{iso50001}, or a third-party verification under ISO~14064-3~\cite{iso14064}, then has to
+rebuild the evidence after the fact.
+
+Factories will not redesign their plant, their control and their accounting in one step. This paper therefore treats the
+change as a \emph{progression}: from the process followed today (AS-IS) to the process our system proposes (TO-BE), through
+stages that each pay for themselves. The system and its parts are described in three companion submissions: the full system
+and its evaluation~\cite{comp_main}, the node hardware~\cite{comp_hw} and the trust layer~\cite{comp_sec}. Our contributions
+are:
+\begin{enumerate}
+  \item an \textbf{AS-IS process model} along three flows and four actors, locating the thermal, timing and proof losses;
+  \item a \textbf{TO-BE process} and a step-by-step correspondence with the AS-IS process;
+  \item a \textbf{gap analysis} on ten aspects, with the evidence behind each TO-BE claim and the KPI that tracks it;
+  \item a \textbf{four-stage migration path} with prerequisites, deliverables, acceptance criteria and current status;
+  \item \textbf{evidence from a three-node testbed}, comparing the AS-IS control with the TO-BE control on the same simulator.
+\end{enumerate}
+
+% =====================================================================
+\section{Method}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  st/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, text width=2.2cm, minimum height=1.15cm, inner sep=3pt},
+  asis/.style={st, fill=gray!12},
+  tobe/.style={st, fill=ours!12},
+  badge/.style={font=\tiny, text=inktwo, align=center, text width=2.3cm, anchor=north},
+  flow/.style={-{Stealth[length=1.6mm]}, semithick},
+  pairarr/.style={-{Stealth[length=2mm]}, dashed, ours, semithick}]
+\foreach \i/\t in {1/{\textbf{Reject}\\process heat to the air},
+                   2/{\textbf{Buy}\\grid power for electric chillers},
+                   3/{\textbf{Fixed schedule}\\cloud control stops offline},
+                   4/{\textbf{Read}\\each party its own meter},
+                   5/{\textbf{Reconcile}\\by hand, in editable files},
+                   6/{\textbf{Dispute}\\no neutral reference},
+                   7/{\textbf{Audit later}\\evidence rebuilt afterwards}}
+  \node[asis] (a\i) at ({2.65*(\i-1)},2.3) {\t};
+\foreach \i/\t in {1/{\textbf{Recover \& store}\\heat in a stratified tank},
+                   2/{\textbf{Drive a chiller}\\with the recovered heat},
+                   3/{\textbf{Plan every 5\,min}\\MPC; local fallback},
+                   4/{\textbf{Sign every 5\,s}\\at the node, both meters},
+                   5/{\textbf{Verify \& settle}\\each packet, each period},
+                   6/{\textbf{Anchor}\\Merkle root on a public ledger},
+                   7/{\textbf{Audit anytime}\\anyone re-verifies}}
+  \node[tobe] (t\i) at ({2.65*(\i-1)},0) {\t};
+\foreach \i/\b in {1/{4-layer tank; pipe metered at both ends},
+                   2/{emulated: Peltier,\\ $Q_{\mathrm{cold}} = 0.7\,Q_{\mathrm{drive}}$},
+                   3/{23\,\% less heat input, same service (24\,h sim.)},
+                   4/{Ed25519 over the exact bytes; sequence numbers},
+                   5/{forgeries rejected in 2.5\,s; over-claim flagged in 1 period},
+                   6/{anchored 24--81\,s after its period, even after an outage},
+                   7/{any edit $\rightarrow$ \textsc{tampered}}}
+  \node[badge] at ($(t\i.south)+(0,-0.08)$) {\b};
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,6} {
+  \draw[flow, gray] (a\i.east) -- (a\j.west);
+  \draw[flow] (t\i.east) -- (t\j.west);
+}
+\foreach \i in {1,...,7} \draw[pairarr] (a\i.south) -- (t\i.north);
+\node[font=\small\bfseries, rotate=90, anchor=south] at (-1.35,2.3) {AS-IS};
+\node[font=\small\bfseries, rotate=90, anchor=south, text=ours!70!black] at (-1.35,0) {TO-BE};
+\end{tikzpicture}}
+\caption{Step-by-step correspondence. Each dashed arrow pairs a step of today's process with its replacement; grey notes give
+the evidence for each TO-BE step.}
+\label{fig:map}
+\end{figure*}
+
+We decompose each process into steps and place every step in one of three flows, following the swimlane view of
+BPMN~\cite{bpmn}: the \emph{energy} flow (heat, cold, electricity), the \emph{control} flow (who decides what each actuator
+does) and the \emph{information} flow (measurement, settlement, proof). Four actors carry the steps: factory~A (the heat
+source), factory~B (the cold consumer), a coordination role (planning and settlement, run by an operator both parties accept)
+and the audit side (auditors, buyers, the public).
+
+The AS-IS process is described qualitatively, as the practice the system replaces; we have no measured figures for it and do
+not invent any. For the TO-BE process, every claim carries an evidence tag: \textbf{S}, a 24\,h simulation of the design rig;
+\textbf{L}, the live software stack with simulated or firmware-driven nodes; \textbf{F}, firmware host tests; \textbf{H},
+hardware in the loop; \textbf{P}, planned. Where the AS-IS and TO-BE differ only by a control rule, we compare them on the
+same simulator, so that the difference is the rule and nothing else. Baselines and measurement-and-verification follow the
+spirit of ISO~50006 and ISO~50015~\cite{iso50006,iso50015}: the baseline (here the fixed schedule) is stated, and the
+comparison is made under the same conditions.
+
+% =====================================================================
+\section{The AS-IS Process}
+
+\begin{table*}[t]
+\caption{Gap analysis: AS-IS, TO-BE (with evidence) and the KPI that tracks the progression}\label{tab:gap}
+\centering\footnotesize
+\begin{tabular}{@{}L{1.7cm}L{3.3cm}L{6.4cm}L{5.4cm}@{}}
+\toprule
+\textbf{Aspect} & \textbf{AS-IS} & \textbf{TO-BE (evidence)} & \textbf{Progression KPI} \\
+\midrule
+Heat & rejected to the air & recovered, stored in a stratified tank, piped to the consumer (S; the prototype has no heater) & recovered heat delivered per period (kWh) \\
+Cold & electric chillers on grid power & chiller driven by the recovered heat (emulated, COP 0.7) & share of cold from recovered heat \\
+Planning & fixed schedule & MPC every 300\,s over 3\,h: both tanks in band, 23\,\% less heat input (S) & heat input for the same service; time in band \\
+Network loss & cloud control stops & local thermostat after 60\,s; data resumes with continuous sequence numbers (L) & time in a safe mode after a cut \\
+Safety & local thermostats & four layers, from the MPC (55\degC) to a bimetal switch (60\degC) (F) & interlock activations; limit excursions \\
+Metering & each party its own meter & both meters sign every 5\,s window (L, F) & share of periods with both meters signed \\
+Billing & manual reconciliation, editable & settled every period; over-claim flagged within one period (L) & settlement latency; share of periods \textsf{ok} \\
+Proof & no neutral reference & per-period Merkle root on a public ledger (L) & anchoring delay after period end \\
+Audit & evidence rebuilt afterwards & anyone re-verifies: \textsc{untouched} or \textsc{tampered} (L) & time to verify a period \\
+Interfaces & vendor-specific & AAS and OPC~UA generated from the site contract (L) & assets exposed with a standard model \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize S: 24\,h simulation of the design rig. L: live stack (simulated or firmware-driven nodes). F: firmware host tests.}
+\end{tabular}
+\end{table*}
+
+Fig.~\ref{fig:lanes}a shows the process today.
+
+\textbf{Energy flow.} Factory~A rejects its process heat to the air. Factory~B buys grid electricity to run compressor chillers,
+including at peak-price hours. Nothing is stored, so heat available in the morning cannot serve cold demand in the afternoon.
+
+\textbf{Control flow.} Each site follows its own fixed schedule or manual setpoints. Where a cloud controller exists, it stops
+when the network drops, and safety rests on local thermostats.
+
+\textbf{Information flow.} Each factory reads its own meter. If the two shared a pipe, the readings would be reconciled by hand
+in editable files at billing time; a disagreement would have no neutral reference; and an auditor or a buyer asking for
+verified energy or emission figures would rebuild the evidence afterwards.
+
+Table~\ref{tab:pains} maps these pain points to the three losses.
+
+
+\begin{table}[t]
+\caption{AS-IS pain points and the loss each causes}\label{tab:pains}
+\centering\footnotesize
+\begin{tabular}{@{}L{2.9cm}L{1.15cm}L{3.3cm}@{}}
+\toprule
+\textbf{Pain point} & \textbf{Loss} & \textbf{Consequence} \\
+\midrule
+Process heat rejected to the air & thermal & fuel paid for twice: once as heat lost, once as power for cold \\
+No storage between sites & timing & cold produced when demanded, often at peak price \\
+Fixed schedule, no forecast & timing & tanks run hotter than needed; losses to the room \\
+Cloud control stops offline & safety & plant depends on the network \\
+Each party reads its own meter & proof & each side can bias the figure it reports \\
+Manual reconciliation in editable files & proof & disputes without a neutral reference \\
+Evidence rebuilt for audits & proof & slow, costly verification of savings and emissions \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{The TO-BE Process}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[chart, width=3.7cm, height=2.4cm,
+  xbar=0.6pt, bar width=4.5pt, xmajorgrids, xmin=0, xmax=6600, xtick={0,2000,4000,6000},
+  scaled x ticks=false, xticklabel style={/pgf/number format/.cd, set thousands separator={}},
+  symbolic y coords={cold,elec,heat}, ytick={cold,elec,heat},
+  yticklabels={Emulated cold (KPI), Purchased electricity, Heat input},
+  enlarge y limits=0.3, xlabel={Energy over 24\,h (Wh)},
+  nodes near coords={\pgfmathprintnumber[set thousands separator={}]{\pgfplotspointmeta}},
+  nodes near coords style={font=\tiny, text=inkone}, point meta=x, reverse legend,
+  title={(a) Planning: fixed schedule vs.\ MPC},
+  legend style={at={(0,-0.42)}, anchor=north west}]
+\addplot[fill=ours, draw=none, area legend] coordinates {(3999,heat) (463,elec) (2491,cold)};
+\addlegendentry{TO-BE}
+\addplot[fill=base, draw=none, area legend] coordinates {(5184,heat) (460,elec) (3212,cold)};
+\addlegendentry{AS-IS}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[chart, width=4.3cm, height=2.4cm,
+  ybar=0.4pt, bar width=2.6pt, ymajorgrids,
+  symbolic x coords={a,b,c,d,e,f,g,h,i}, xtick=data,
+  xticklabels={{0.5\\$-$8},{0.5\\0},{0.5\\+8},{1\\$-$8},{1\\0},{1\\+8},{2\\$-$8},{2\\0},{2\\+8}},
+  xticklabel style={align=center, font=\tiny},
+  enlarge x limits=0.07, ymin=0, ymax=400, ytick={0,120,240,360}, ylabel={Minutes of 360},
+  xlabel={Coupling $\times$ / room offset (K)},
+  title={(b) Fallback: hot tank above 55\,\textdegree C}]
+\addplot[fill=base, draw=none] coordinates {(a,360) (b,360) (c,360) (d,0) (e,0) (f,360) (g,0) (h,0) (i,0)};
+\addplot[fill=ours, draw=none] coordinates {(a,2) (b,3) (c,3) (d,0) (e,0) (f,2) (g,0) (h,0) (i,0)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[chart, width=4.3cm, height=2.4cm,
+  ybar=0.4pt, bar width=2.6pt, ymajorgrids,
+  symbolic x coords={a,b,c,d,e,f,g,h,i}, xtick=data,
+  xticklabels={{0.5\\$-$8},{0.5\\0},{0.5\\+8},{1\\$-$8},{1\\0},{1\\+8},{2\\$-$8},{2\\0},{2\\+8}},
+  xticklabel style={align=center, font=\tiny},
+  enlarge x limits=0.07, ymin=0, ymax=400, ytick={0,120,240,360}, ylabel={Minutes of 360},
+  xlabel={Coupling $\times$ / room offset (K)},
+  title={(c) Fallback: chiller held off by its gate}]
+\addplot[fill=base, draw=none] coordinates {(a,0) (b,0) (c,0) (d,356) (e,0) (f,0) (g,360) (h,360) (i,164)};
+\addplot[fill=ours, draw=none] coordinates {(a,0) (b,0) (c,0) (d,0) (e,0) (f,0) (g,360) (h,11) (i,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{AS-IS rule (grey) versus TO-BE rule (blue) on the same simulator. (a) 24\,h planning, fixed schedule vs.\ MPC.
+(b, c) 6\,h of fallback in 9 plant conditions, fixed duties vs.\ local thermostat. The only TO-BE failure, doubled losses in a
+cold room, is beyond the heater's capacity.}
+\label{fig:evidence}
+\end{figure*}
+
+Fig.~\ref{fig:lanes}b shows the proposed process.
+
+\textbf{Energy flow.} Factory~A's recovered heat charges a stratified tank and is pumped through a pipe metered at both ends.
+At factory~B it drives an absorption chiller; on our rig a Peltier module emulates the chiller, with
+$Q_{\mathrm{cold}} = 0.7\,Q_{\mathrm{drive}}$ labelled \emph{emulated}~\cite{comp_main}.
+
+\textbf{Control flow.} A model predictive controller plans heater, pump and chiller duties every 5\,min over 3\,h, under a hard
+55\degC{} ceiling~\cite{rawlings2017mpc}. Its setpoints are requests: each node's controller clips them, keeps its interlocks
+and runs a local thermostat if no setpoint arrives for 60\,s~\cite{comp_hw}.
+
+\textbf{Information flow.} Each node signs a 5\,s window per machine; a gateway admits a packet only after nine checks;
+the pipe is settled every period from the two signed meters; and a per-period Merkle root is anchored on a public ledger, so
+anyone can re-verify the records~\cite{comp_sec}. The same data reach industrial tools through the Asset Administration Shell and
+OPC~UA~\cite{iec63278,iec62541}.
+
+Fig.~\ref{fig:map} pairs each AS-IS step with its TO-BE replacement, and Table~\ref{tab:gap} gives the gap analysis.
+
+
+% =====================================================================
+\section{Gap Analysis and Progression KPIs}
+
+\begin{table*}[t]
+\caption{Migration stages: prerequisites, what each delivers, acceptance criteria and current status}\label{tab:stages}
+\centering\footnotesize
+\begin{tabular}{@{}L{1.55cm}L{3.1cm}L{3.1cm}L{4.8cm}L{3.6cm}@{}}
+\toprule
+\textbf{Stage} & \textbf{Prerequisites} & \textbf{Delivers} & \textbf{Acceptance criteria} & \textbf{Status} \\
+\midrule
+1. Trusted metering & two pipe meters; one signing node per side; a gateway both parties accept & a neutral, verifiable bill every period, before any process change & both meters signed every period; forged and replayed packets rejected; every period's root anchored; the verifier answers \textsc{untouched} on a full day; at least 10\,min of a physical signing node verified with no unexpected reject & demonstrated with simulated and firmware-driven nodes (L); physical signing-node log pending \\
+2. Recover and store safely & heat loop, stratified storage, pumps, local controllers with interlocks & heat reused instead of rejected, safe without the network & probes commissioned; flowmeters calibrated at two duties; hardware cut-off opens near 60\degC{} on test; local fallback holds 50--53\degC{}; both nodes physical in one logged run & firmware host-tested (F); node~1 in the loop (H); no heater fitted; probes not yet commissioned \\
+3. Predict and optimise & stage~2 data; plant model; tariff & the same service with less heat; heat shifted in time & a saving recomputed from anchored records of two matched runs (AS-IS schedule vs.\ MPC); results with the official tariff & 24\,h simulation (S); MPC solved live in 3.8\,s; tariff is a placeholder \\
+4. Integrate and scale & industrial interfaces; protected keys; production ledger & assets in industrial tools; privacy; more sites & AAS/OPC~UA browsed by a standard client; salted hash-only settlements; signing keys in protected storage; a bill co-signed by both parties; a load test with $N$ sites & AAS and OPC~UA done (L); the rest planned (P) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:gap} lists ten aspects. For each, it gives the AS-IS practice, the TO-BE practice with its evidence tag, and the
+KPI that tracks progress from one to the other. The KPIs are chosen so that they can be computed from the signed, anchored
+records themselves, which makes the progress claim verifiable in the same way as the energy figures.
+
+
+% =====================================================================
+\section{Evidence on the Testbed}
+
+\subsection{Control: AS-IS rule versus TO-BE rule}
+% Sources: edge_ai/results/2026-11-16_v4/summary.md; docs/runs/2026-11-18/fallback-study.md.
+Two control comparisons isolate the rule, because both sides run on the same simulator with the same plant.
+
+\textbf{Planning.} Over 24\,h of the design rig (seed~7, decisions every 300\,s), the AS-IS fixed schedule and the TO-BE MPC
+both kept the hot tank (40--55\degC) and the cold tank (6--12\degC) in band 100\,\% of the time. The MPC used 22.9\,\% less heat
+input (5184 to 3999\,Wh), while purchased electricity for the Peltier and the pumps was unchanged (460 to 463\,Wh;
+Fig.~\ref{fig:evidence}a). The saving comes from running the tank cooler, not from the price signal: a flat tariff gives the
+same relative result. The emulated cold output fell with the drive heat (3212 to 2491\,Wh) because the scenario has no
+cold-demand profile; the result is the same service with less heat, not more cold.
+
+\textbf{Fallback.} In 18 simulated runs of 6\,h, with the exchanger coupling scaled by 0.5, 1 or 2 and the room shifted by
+$-8$, 0 or $+8$\,K, a fixed fallback (heater 0.6, Peltier 0.25) kept the hot tank above 55\degC{} for the whole 6\,h in 4 of 9
+conditions, and let the Peltier gate close for hours in another 4 (Fig.~\ref{fig:evidence}b,c). The TO-BE thermostat kept the
+cold tank at 11--12\degC{} in 8 of 9 conditions and the hot tank at 50--53\degC{} in 7; the hardware thermostat never tripped.
+
+
+\subsection{Information: the proof chain on the live stack}
+% Sources: docs/runs/2026-11-17/README.md; docs/runs/2026-11-18/README.md; docs/run.md section 6.
+On the live stack, fed by the simulated rig and, on one day, by the nodes' own firmware running as virtual boards, every
+scripted TO-BE scenario passed. One replayed and two forged packets were rejected within 2.5\,s; a value edited in a copy of the
+database was reported \textsc{tampered} against the public root; an over-claim by the sending meter was flagged as a settlement
+mismatch (loss 21.9\,\% against a 10\,\% tolerance) once its 1\,min development period closed; a node cut off for 75\,s
+entered its local fallback at 60\,s and came back with no rejected packet. With the firmware's own code, pipe settlements were
+\textsf{ok} at 6.0\,\% loss. During a ledger outage, four roots waited and were anchored 24--81\,s after their periods ended,
+each with its original period. Each of these is the TO-BE answer to an AS-IS step in Fig.~\ref{fig:map}.
+
+% =====================================================================
+\section{Staged Migration Path}
+
+A single switch-over would ask two factories to change plant, control and accounting at once, and to trust a new system before
+it has earned it. We propose four stages instead (Fig.~\ref{fig:road}, Table~\ref{tab:stages}). Each stage delivers value on its
+own and rests on the signed data of the stage before: trust comes first, because it is cheap to add and it makes every later
+saving verifiable.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  chev/.style={signal, signal to=east, signal from=west, draw=white, line width=1pt, minimum height=1.25cm,
+               minimum width=2.25cm, text width=1.75cm, align=center, font=\scriptsize\bfseries, inner xsep=6pt},
+  stat/.style={font=\tiny, text=inktwo, align=center, text width=2.1cm, anchor=north}]
+\node[chev, fill=rampC, text=white, signal from=nowhere] (s1) at (0,0) {1. Trusted metering};
+\node[chev, fill=rampB, text=white, anchor=west] (s2) at ($(s1.east)+(-0.2,0)$) {2. Recover \& store safely};
+\node[chev, fill=rampA, text=inkone, anchor=west] (s3) at ($(s2.east)+(-0.2,0)$) {3. Predict \& optimise};
+\node[chev, fill=gray!25, text=inkone, anchor=west] (s4) at ($(s3.east)+(-0.2,0)$) {4. Integrate \& scale};
+\node[stat] at ($(s1.south)+(0,-0.08)$) {demonstrated on the live stack};
+\node[stat] at ($(s2.south)+(0,-0.08)$) {firmware tested; node~1 in the loop; no heater yet};
+\node[stat] at ($(s3.south)+(0,-0.08)$) {24\,h simulation; MPC runs live};
+\node[stat] at ($(s4.south)+(0,-0.08)$) {AAS and OPC~UA done; rest planned};
+\node[font=\scriptsize\bfseries, anchor=east] at ($(s1.west)+(-0.1,0)$) {AS-IS};
+\node[font=\scriptsize\bfseries, anchor=west, text=ours!70!black] at ($(s4.east)+(0.1,0)$) {TO-BE};
+\end{tikzpicture}}
+\caption{Four-stage migration path. Darker = further along; each stage's status is written below it.}
+\label{fig:road}
+\end{figure}
+
+
+\textbf{Who gains at each stage.} At stage~1, factory~A can prove the heat it delivered and factory~B can prove what it
+received, so neither has to trust the other's meter; the auditor or buyer receives records that can be checked rather than
+reconstructed. At stage~2, factory~A turns a loss into a product and factory~B replaces part of its chiller electricity with
+recovered heat, while each plant stays safe if the network drops. At stage~3, the operator of the exchange gets the same
+service from less heat and shifts it in time, and the saving itself is computed from anchored records, so both parties can
+check it. At stage~4, the data reach the plants' existing industrial tools, settlement energies leave the public ledger, and
+more sites can join under the same contract.
+
+\textbf{Risks along the path.} Stage~1 depends on time synchronisation (packets more than 5\,min off are rejected) and on device
+keys that are, today, development keys in unprotected flash. Stage~2 carries the plant risk: a 300\,W, 12\,V heater draws 25\,A,
+above the typical 10\,A rating of the bimetal cut-off, so a contactor or a lower-current heater is required. Stage~3 depends on a
+real tariff and on cold-demand profiles, without which the saving is heat input only. Stage~4 must move settlement energies off
+the public ledger, where they are in clear today.
+
+% =====================================================================
+\section{Discussion and Limitations}
+
+The AS-IS column is qualitative by design: we describe the practice the system replaces, not a measured baseline, and we
+attach no figure to it. The TO-BE energy results come from simulation of the design rig; the prototype has no heating element and
+its probes are not yet commissioned, so no measured energy saving exists yet. The chiller is emulated, and the tariff is a
+labelled placeholder. Where the TO-BE is shown on the live stack, the nodes were simulated or ran the firmware's code as virtual
+boards; one physical node ran in the loop during a live demonstration. These limits are why the migration path ends each stage
+with acceptance criteria that a third party can check from the signed, anchored records.
+
+% =====================================================================
+\section{Conclusion}
+
+The move from AS-IS to TO-BE in inter-factory heat exchange is less a technology swap than a change in who can be believed. By
+starting with trusted metering, which needs no change to the process, two factories gain a neutral bill and a public record;
+recovery, prediction and integration then build on data both sides already accept. On our testbed, each TO-BE step has a
+working counterpart, and the control steps beat their AS-IS rules on the same simulator. The next acceptance tests are a logged
+run with both nodes physical and a heater in the loop, and a saving recomputed from anchored records.
+
+% =====================================================================
+\section*{AI-Use Statement}
+Part of the code and documentation was written with the assistance of Claude Code (Anthropic); every number in this paper was
+checked against the project repository and its run logs. Acknowledgments are omitted for anonymous review.
+
+\begin{thebibliography}{99}
+
+\bibitem{chertow2000}
+M.~R. Chertow, ``Industrial symbiosis: Literature and taxonomy,'' \emph{Annual Review of Energy and the Environment}, vol.~25,
+pp.~313--337, 2000.
+
+\bibitem{wu2006cchp}
+D.~W. Wu and R.~Z. Wang, ``Combined cooling, heating and power: A review,'' \emph{Progress in Energy and Combustion Science},
+vol.~32, no.~5--6, pp.~459--495, 2006.
+
+\bibitem{iso50001}
+\emph{Energy Management Systems --- Requirements with Guidance for Use}, ISO 50001:2018, 2018.
+
+\bibitem{iso14064}
+\emph{Greenhouse Gases --- Part 3: Specification with Guidance for the Verification and Validation of Greenhouse Gas Statements},
+ISO 14064-3:2019, 2019.
+
+\bibitem{comp_main}
+Anonymous, ``Smart and provable trigeneration: Signed edge telemetry, ledger-anchored settlement and predictive control for
+inter-factory waste-heat exchange,'' submission to the IEEE TSYP14 IAS Challenge, Dec. 2026.
+
+\bibitem{comp_hw}
+Anonymous, ``Separating safety from proof: A dual-microcontroller edge node for a verifiable trigeneration testbed,'' companion
+submission to the IEEE TSYP14 IAS Challenge, Dec. 2026.
+
+\bibitem{comp_sec}
+Anonymous, ``Tamper-evident inter-factory energy metering: Signed edge telemetry, Merkle anchoring on a public ledger and
+two-party settlement,'' companion submission to the IEEE TSYP14 IAS Challenge, Dec. 2026.
+
+\bibitem{bpmn}
+\emph{Information Technology --- Object Management Group Business Process Model and Notation}, ISO/IEC 19510:2013, 2013.
+
+\bibitem{iso50006}
+\emph{Energy Management Systems --- Measuring Energy Performance Using Energy Baselines and Energy Performance Indicators},
+ISO 50006:2014, 2014.
+
+\bibitem{iso50015}
+\emph{Energy Management Systems --- Measurement and Verification of Energy Performance of Organizations}, ISO 50015:2014, 2014.
+
+\bibitem{rawlings2017mpc}
+J.~B. Rawlings, D.~Q. Mayne, and M.~M. Diehl, \emph{Model Predictive Control: Theory, Computation, and Design}, 2nd~ed.
+Madison, WI, USA: Nob Hill Publishing, 2017.
+
+\bibitem{iec63278}
+\emph{Asset Administration Shell for Industrial Applications --- Part 1: Asset Administration Shell Structure}, IEC 63278-1:2023, 2023.
+
+\bibitem{iec62541}
+\emph{OPC Unified Architecture}, IEC 62541 (all parts).
+
+\end{thebibliography}
+
+\end{document}

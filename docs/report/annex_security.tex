@@ -1,0 +1,659 @@
+% =====================================================================
+%  Security and proof-chain specification -- anonymous submission
+%  Compile with pdfLaTeX (Overleaf default). Self-contained: no image files.
+%  Sources: contract/README.md, security/README.md, security/*, security/verify.py,
+%  gateway/{ingest,store,anchor,settle,outbox,config}.py, infra/{gen_auth.py,gen-certs.sh,nats/nats.conf},
+%  docs/hedera.md (repository main @ fe42f4b).
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[margin=2.1cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\DisableLigatures[-]{encoding = *, family = tt*}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,tabularx}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
+\usepackage{caption}
+\usepackage{float}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- colours
+\definecolor{ttlblue}{RGB}{22,58,110}
+\definecolor{hdrgrey}{RGB}{95,99,104}
+\definecolor{boxbg}{RGB}{243,246,251}
+\definecolor{fieldc}{RGB}{214,232,252}
+\definecolor{edgec}{RGB}{220,242,226}
+\definecolor{sitec}{RGB}{255,243,214}
+\definecolor{pubc}{RGB}{233,226,250}
+\definecolor{auditc}{RGB}{240,240,240}
+\definecolor{badc}{RGB}{236,70,71}
+\definecolor{okc}{RGB}{30,120,60}
+\definecolor{proofc}{RGB}{37,125,224}
+\definecolor{inktwo}{HTML}{666666}
+
+% ---------------------------------------------------------------- helpers
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\file}[1]{\nolinkurl{#1}}
+\urlstyle{tt}
+\newcommand{\degC}{\,\textdegree{}C}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{4pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+
+\titleformat{\section}{\Large\sffamily\bfseries\color{ttlblue}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\sffamily\bfseries\color{ttlblue}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\sffamily\bfseries}{\thesubsubsection}{0.7em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{hdrgrey}Security and proof-chain specification (anonymous submission)}
+\fancyhead[R]{\small\sffamily\color{hdrgrey}1 Dec 2026}
+\fancyfoot[C]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{keybox}[1]{colback=boxbg,colframe=ttlblue,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,title={\sffamily\bfseries #1},fonttitle=\color{white}}
+
+\tikzset{
+  blk/.style={draw, rounded corners=2pt, align=center, font=\small, inner sep=4pt, fill=#1},
+  blk/.default=white,
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  lab/.style={font=\scriptsize, align=center, inner sep=1.5pt},
+  zone/.style={draw=hdrgrey, dashed, rounded corners=4pt, fill=#1},
+}
+
+\hypersetup{pdftitle={Security and proof-chain specification}, pdfauthor={}}
+
+% =====================================================================
+\begin{document}
+
+\begin{center}
+  {\sffamily\color{hdrgrey}\small IEEE TSYP14 IAS Challenge $\cdot$ anonymous submission}\\[6pt]
+  {\sffamily\bfseries\huge\color{ttlblue} Security and Proof-Chain Specification}\\[6pt]
+  {\sffamily\large Threat model, keys, signed telemetry, gateway checks, Merkle anchoring on Hedera, settlement and independent verification}\\[8pt]
+  {\small Implementation as on \texttt{main} @ \texttt{fe42f4b} (30 November 2026). Hedera testnet topic identifier withheld for anonymous review.}
+\end{center}
+
+\tableofcontents
+
+% =====================================================================
+\section{Purpose and the security claim}
+
+The system lets two factories exchange waste heat and settle it from two independent meters. Each factory owns one of
+those meters and could gain by biasing it. This document specifies the \emph{trust layer}: how every energy figure is
+signed where it is produced, checked before anyone uses it, summarised per period, and committed to a public ledger, so
+that a later change is detectable by anyone.
+
+\begin{keybox}{The claim, stated precisely}
+\textbf{What the proof chain guarantees.} Every reading used in a record, a settlement or a bill was signed by the device
+key registered for that machine, was accepted once and in order, and has not changed since its period was anchored on
+Hedera. Anyone holding the raw data can check this without trusting the gateway's database.
+
+\medskip
+\textbf{What it does not guarantee.} It does not prove that a reading was \emph{correct} when it was measured. A miscalibrated
+sensor, or a value faked before signing, is signed like any other. Calibration, physical seals, two-sided metering and the
+digital twin make such fraud detectable and costly, not impossible. The system does not replace an accredited verifier; it
+makes the verifier's work faster and cheaper. It uses hash commitments, not zero-knowledge proofs.
+\end{keybox}
+
+\noindent\textbf{Scope.} The devices (ESP32 signers and the STM32 controllers behind them), the message broker, the gateway, the
+local stores, the Hedera topic, the readers (planner, setpoint keeper, dashboard, AAS/OPC~UA) and the independent verifier.
+Plant safety is covered by the hardware documentation; it is summarised here only where it depends on the network.
+
+% =====================================================================
+\section{System, actors and trust zones}
+
+Figure~\ref{fig:zones} shows the components grouped into zones, in the spirit of IEC~62443 zones and conduits.
+Data crosses a zone boundary only through a defined conduit, and each conduit has its own protection.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+% zones
+\draw[zone=fieldc] (-0.2,-3.9) rectangle (2.8,2.4);
+\node[font=\small\bfseries, text=ttlblue, anchor=north west] at (-0.1,2.35) {Field};
+\draw[zone=edgec] (3.9,-3.9) rectangle (6.9,2.4);
+\node[font=\small\bfseries, text=ttlblue, anchor=north west] at (4.0,2.35) {Edge};
+\draw[zone=sitec] (8.3,-3.9) rectangle (15.5,2.4);
+\node[font=\small\bfseries, text=ttlblue, anchor=north west] at (8.4,2.35) {Site (laptop)};
+\draw[zone=pubc] (16.6,-0.9) rectangle (20.4,2.4);
+\node[font=\small\bfseries, text=ttlblue, anchor=north west] at (16.7,2.35) {Public ledger};
+\draw[zone=auditc] (16.6,-3.9) rectangle (20.4,-1.5);
+\node[font=\small\bfseries, text=ttlblue, anchor=north west] at (16.7,-1.55) {Auditor};
+% nodes
+\node[blk=white, text width=2.2cm] (stm) at (1.3,0.6) {\textbf{STM32}\\\scriptsize sensors, control, safety};
+\node[blk=white, text width=2.3cm] (esp) at (5.4,0.6) {\textbf{ESP32}\\\scriptsize Ed25519 key\\ in NVS, seq};
+\node[blk=white, text width=1.9cm] (nats) at (9.6,0.6) {\textbf{NATS}\\\scriptsize TLS, ACLs};
+\node[blk=white, text width=2.5cm] (gw) at (13.8,0.6) {\textbf{Gateway}\\\scriptsize checks, records,\\ settlements};
+\node[blk=white, text width=2.5cm] (db) at (13.8,-1.35) {\textbf{SQLite}\\\scriptsize signed raw data,\\ outbox};
+\node[blk=white, text width=2.5cm] (neo) at (13.8,-3.15) {\textbf{Neo4j}\\\scriptsize proof graph};
+\node[blk=white, text width=1.9cm] (rd) at (9.6,-1.9) {\scriptsize planner, keeper,\\ dashboard, AAS};
+\node[blk=white, text width=3.0cm] (hcs) at (18.5,1.15) {\textbf{Hedera HCS}\\\scriptsize roots, settlements,\\ contract and keys};
+\node[blk=white, text width=3.0cm] (mir) at (18.5,-0.35) {\scriptsize mirror node, HashScan};
+\node[blk=white, text width=3.0cm] (ver) at (18.5,-2.9) {\textbf{verify.py}\\\scriptsize UNTOUCHED / TAMPERED};
+% conduits
+\draw[arr] (stm) -- node[lab, above]{UART} node[lab, below]{frames} (esp);
+\draw[arr] (esp) -- node[lab, above]{signed} node[lab, below]{MQTT, TLS} (nats);
+\draw[arr] ([yshift=5pt]nats.east) -- node[lab, above]{raw telemetry} ([yshift=5pt]gw.west);
+\draw[arr] ([yshift=-5pt]gw.west) -- node[lab, below]{verified feed} ([yshift=-5pt]nats.east);
+\draw[arr] (gw) -- (db);
+\draw[arr] (db) -- (neo);
+\draw[arr] (nats) -- node[lab, right]{verified only} (rd);
+\draw[arr] (db.east) -- node[lab, above, sloped]{outbox: roots} (hcs.west);
+\draw[arr] (hcs) -- (mir);
+\draw[arr, dashed] (mir) -- node[lab, right]{public reads} (ver);
+\draw[arr, dashed] (db.south east) -- node[lab, below, sloped]{raw data copy} (ver.west);
+\end{tikzpicture}}
+\caption{Zones and conduits. The STM32 never needs the network to stay safe. Only the ESP32 holds a signing key. Only the
+gateway reads raw telemetry. Only the gateway's operator key can post to the topic. The verifier trusts the signed raw data
+and the public ledger, not the gateway's database.}
+\label{fig:zones}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Actors and what each is trusted to do}\label{tab:actors}
+\begin{tabularx}{\textwidth}{@{}L{3.0cm}YY@{}}
+\toprule
+\textbf{Actor} & \textbf{Trusted to} & \textbf{Not trusted to (enforced by)} \\
+\midrule
+Device (ESP32) & sign what its STM32 measured, for its own machines & speak for another machine or site (contract binding, broker ACL); sign as \emph{measured} if provisioned as \emph{simulated} (source in the signed body) \\
+Factory A / B (each owns one meter) & operate its own site & over-claim across the pipe (two-sided signed metering, mismatch flag) \\
+Gateway & check, store, summarise, anchor & rewrite history after anchoring (public roots, independent verifier) \\
+Readers (planner, keeper, dashboard, AAS) & read the verified feed; planner and keeper request setpoints & read raw packets or publish data (broker ACL: dashboard and AAS publish nothing) \\
+Hedera & order messages and timestamp them immutably & -- (public, append-only) \\
+Auditor & run the verifier on a copy of the raw data & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Assets and security goals}
+
+\begin{table}[H]
+\centering\small
+\caption{Assets and goals}\label{tab:goals}
+\begin{tabularx}{\textwidth}{@{}L{3.6cm}Y@{}}
+\toprule
+\textbf{Goal} & \textbf{Meaning here} \\
+\midrule
+Authenticity of origin & a reading comes from the device bound to that machine in the site contract \\
+Integrity & a reading, record or settlement cannot change unnoticed after signing or anchoring \\
+Freshness and order & a reading is accepted once; replays and stale packets are rejected; gaps stay visible \\
+Separation of real and simulated & twin data can never enter real records, settlements or bills \\
+Fair settlement & neither party can over-claim the heat sent or received beyond the pipe's tolerance \\
+Public verifiability & anyone can check a period against the ledger without trusting the operator \\
+Availability of the plant & control and safety do not depend on the network or the ledger \\
+Availability of the proof & ingestion continues during outages; anchors are sent later with their original period \\
+Confidentiality in transit & telemetry and setpoints are encrypted on the network (TLS) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Threat model}
+
+We consider five attacker profiles: an outsider on the Wi-Fi; a rogue or cloned device; one of the two factories trying to
+over-bill; an insider who can edit the laptop's database; and a compromised reader. Table~\ref{tab:threats} maps each
+threat to its defence and to the code that enforces it.
+
+\begin{table}[H]
+\centering\small
+\caption{Threats and defences}\label{tab:threats}
+\begin{tabularx}{\textwidth}{@{}L{3.9cm}YL{3.7cm}@{}}
+\toprule
+\textbf{Threat} & \textbf{Defence} & \textbf{Where} \\
+\midrule
+Forged or modified telemetry & Ed25519 signature over the exact body bytes; unknown key rejected & \file{envelope.py} \\
+Replayed packet & per-device sequence number, 64-wide anti-replay window persisted by the gateway & \file{gateway/store.py} \\
+Device A signing for machine B & machine binding in the site contract (gateway) + per-device publish ACL (broker) & \code{ingest.py}, \file{infra/gen_auth.py} \\
+Twin data sold as real & \code{source} inside the signed body; \code{source_mismatch}; record and settlement builders refuse simulated rows & \code{ingest.py}, \code{records.py} \\
+Stale or future-dated packets & clock skew check ($\pm$5\,min); packets for a closed period rejected as \code{late} & \code{ingest.py} \\
+Eavesdropping or tampering on Wi-Fi & TLS on MQTT (8883), NATS (4222) and WebSocket (8443); device verifies the server with the project CA & \file{infra/nats/nats.conf} \\
+Editing the database afterwards & Merkle root per site and period anchored on Hedera; verifier recomputes from signed raw data & \code{anchor.py}, \code{verify.py} \\
+Deleting or moving readings & record counts and roots change; sequence gaps stay visible & \code{verify.py} \\
+Reordering or dropping batches & each batch carries the previous root (\code{prev}); the verifier checks the chain & \code{verify.py} \\
+Posting fake roots to the topic & topic admin and submit key = the gateway operator's key & \code{create_topic.py} \\
+Swapping a device public key & key registry anchored on Hedera; \code{verify.py --keys} & \file{registry.py} \\
+Over-billing across the pipe & both ends sign their own meter; loss outside tolerance $\Rightarrow$ mismatch, critical alert, never anchored as a settlement & \file{settlement.py} \\
+Inconsistent or malicious plant configuration & semantic contract check before start; contract hash anchored at start-up & \file{siteconfig.py} \\
+Compromised dashboard or AAS adapter & read-only users: publish nothing, cannot read raw telemetry & \file{infra/gen_auth.py} \\
+Rogue planner & may only publish setpoint \emph{requests}; keeper validates; STM32 clips and keeps its interlocks & \code{keeper.py}, firmware \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Not covered, stated plainly}} \\
+Wrong sensor or value faked before signing & detected only indirectly: two-sided metering, twin divergence and drift, calibration, seals & -- \\
+Stolen board (key read from flash) & not yet: NVS and flash encryption, then \code{keytool.py revoke} & Section~\ref{sec:risks} \\
+Compromised laptop before a period is anchored & exposure window: at most one period (15\,min) plus the outbox delay; raw packets remain individually signed & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Cryptography and keys}
+
+\subsection{Primitives}
+
+\begin{table}[H]
+\centering\small
+\caption{Cryptographic primitives}\label{tab:prims}
+\begin{tabularx}{\textwidth}{@{}L{3.6cm}YL{3.4cm}@{}}
+\toprule
+\textbf{Primitive} & \textbf{Use} & \textbf{Implementation} \\
+\midrule
+Ed25519 (RFC 8032) & device signatures: 32-byte public key, 64-byte signature & libsodium (ESP32), PyNaCl \\
+SHA-256 & record digests, Merkle leaves and nodes, settlement hash, contract hash & mbedTLS / hashlib \\
+ECDSA secp256k1 & Hedera operator account: pays for and authorises topic messages & Hedera SDK \\
+TLS, ECDSA P-256 certificates & broker server certificate from a project CA & OpenSSL, mbedTLS \\
+bcrypt & broker passwords stored as hashes only & bcrypt \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Key inventory and lifecycle}
+
+\begin{table}[H]
+\centering\small
+\caption{Keys and secrets}\label{tab:keys}
+\begin{tabularx}{\textwidth}{@{}L{3.0cm}L{3.6cm}Y@{}}
+\toprule
+\textbf{Secret} & \textbf{Where it lives} & \textbf{Rules} \\
+\midrule
+Device signing key (one per ESP32) & private: \file{security/keys/} on the laptop (gitignored) and the board's NVS; public: \file{security/devices.json} and the Hedera key registry & generated by \code{keytool.py gen}; provisioned once as an NVS image; \code{--rotate} replaces it and re-registers; \code{revoke} makes the gateway reject the key id \\
+Hedera operator key & \file{infra/.env} (gitignored) & only the gateway posts to the topic; never printed \\
+CA and server key & \file{infra/nats/certs/} (gitignored) & the CA is reused so devices keep trusting it; the server certificate is renewed; only \code{ca.pem} goes on devices \\
+Broker passwords & \file{infra/.env}; bcrypt hashes in \code{auth.conf} & one user per device and per role, generated from the contract \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Lifecycle of a device key.} (1)~Generate on the laptop. (2)~Provision the board's NVS with the key id, the source
+(\emph{measured} or \emph{simulated}) and the Ed25519 seed. (3)~Register: the gateway publishes \{key id, algorithm, public key,
+site, source, machine list, date\} on the topic. (4)~Use. (5)~Rotate or revoke, which publishes a new registry entry; the latest
+entry per device counts. Flashing a new NVS image resets the sequence counter, which is safe only together with a new key.
+The keys in use today are development keys on the testnet; real boards get new keys at commissioning.
+
+% =====================================================================
+\section{The signed envelope}
+
+Every telemetry and heartbeat message is one envelope:
+\begin{verbatim}
+{"v":1,"kid":"esp32-01",
+ "body":"{\"device\":\"esp32-01\",\"machine\":\"heater_1\",\"seq\":42,
+          \"ts\":1763028000123,\"source\":\"measured\",\"values\":{...}}",
+ "sig":"<base64 Ed25519 signature>"}
+\end{verbatim}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{The body is a string.} The signature covers its exact UTF-8 bytes. Nobody re-serialises it, so C and Python
+        formatting of numbers can never break a signature.
+  \item \textbf{Binding.} \code{kid} must equal \code{body.device}; \code{body.machine} must equal the subject's machine; that
+        machine must belong to the subject's site; and the contract must map that machine to that device.
+  \item \textbf{Source.} \code{source} is inside the signed body and must equal the site's declared source. It is provisioned per
+        board, so a twin can never sign a value as measured.
+  \item \textbf{Sequence.} \code{seq} strictly increases per device across all its messages and survives reboots (NVS). Gaps are
+        normal and visible; repeats are replays.
+  \item \textbf{Time.} \code{ts} is Unix milliseconds from SNTP. The ESP32 publishes nothing before its clock is set.
+  \item \textbf{Values.} Only variables of the machine's type, in their declared units and ranges; \code{null} for a missing
+        sensor, never 0.
+\end{itemize}
+
+\noindent The signing component (\file{firmware/esp32/sign_packet/}) is checked against the Python reference with shared test
+vectors on the host. A run of the vectors on a physical ESP32 (11 of 11 matching) is recorded on a branch that is not yet merged.
+
+% =====================================================================
+\section{Transport and authorisation}
+
+Devices speak MQTT~3.1.1 over TLS (port 8883) to the NATS broker; laptop programs use NATS over TLS (port 4222). Topics map to
+subjects (\file{<ns>/site1/heater_1/telemetry} $\equiv$ \code{<ns>.site1.heater_1.telemetry}). The broker's users and
+permissions are \emph{generated from the site contract}, so the permissions always match the plant.
+
+\begin{table}[H]
+\centering\small
+\caption{Broker users and permissions (least privilege)}\label{tab:acl}
+\begin{tabularx}{\textwidth}{@{}L{2.6cm}YY@{}}
+\toprule
+\textbf{User} & \textbf{May publish} & \textbf{May subscribe} \\
+\midrule
+each device (MQTT only) & its own machines' telemetry and heartbeats, its own site only, no wildcards & its own machines' setpoints \\
+\code{gateway} & verified feed (only this user), records, status, proof status, alerts, settlements, reject notices & raw telemetry and heartbeats \\
+\code{controller} (keeper) & setpoints, replies to requests & setpoint requests \\
+\code{planner} & only setpoint requests for the four real actuators & verified feed, records, status, setpoints, proof status, settlements, alerts \\
+\code{aas} & nothing & verified feed, records, proof status, settlements \\
+\code{dashboard} & nothing & everything \emph{except} raw telemetry \\
+\code{devwatch} (bring-up) & nothing & raw telemetry, verified feed, status, reject notices \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent The server certificate is ECDSA P-256 from the project CA. Its subject alternative names list the laptop's addresses and
+the name \code{nats}. The device stores the CA certificate and checks the server against it.
+
+% =====================================================================
+\section{Gateway verification}
+
+The gateway is the only reader of raw telemetry. It checks each envelope in a fixed order, cheap and stateless checks first,
+state changes last, all inside one database transaction (Table~\ref{tab:checks}). A packet that passes is stored with its
+original body and signature, then republished on the verified feed with \{time, gateway version, contract hash\}. A packet that
+fails is reported on the site's \code{security.reject} subject with its reason and reaches no reader.
+
+\begin{table}[H]
+\centering\small
+\caption{Gateway checks, in order, and their reject reasons}\label{tab:checks}
+\begin{tabularx}{\textwidth}{@{}rL{2.9cm}YL{3.6cm}@{}}
+\toprule
+\# & \textbf{Check} & \textbf{Rejects when} & \textbf{Reason} \\
+\midrule
+1 & Subject shape & unknown site, or the machine is not of that site & \code{subject_mismatch} \\
+2 & Format and signature & malformed envelope, unknown or revoked key, invalid Ed25519 signature & \code{malformed}, \code{unknown_kid}, \code{bad_sig} \\
+3 & Key and body & \code{kid} $\neq$ \code{body.device}, or body machine $\neq$ subject & \code{kid_mismatch}, \code{subject_mismatch} \\
+4 & Machine binding & the contract does not let this key sign this machine & \code{machine_not_allowed} \\
+5 & Source & body source $\neq$ the site's source & \code{source_mismatch} \\
+6 & Values & unknown variable, wrong type, out of range, or a shared-sensor value sent twice & \code{bad_values} \\
+7 & Clock skew & $|t_{\mathrm{packet}} - t_{\mathrm{gateway}}| > 5$\,min & \code{clock_skew} \\
+8 & Late & the packet's period is already closed & \code{late} \\
+9 & Replay & sequence number already accepted, or older than the window & \code{replay} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{The anti-replay window}
+
+A strict ``greater than the last'' rule would reject legitimate packets that arrive slightly out of order (two machines of the
+same device publish in the same second). The gateway therefore keeps, per device, the highest sequence number seen and a
+64-bit bitmap of the 64 numbers below it, the same idea as the IPsec anti-replay window (Fig.~\ref{fig:replay}):
+\begin{itemize}[leftmargin=*]
+  \item a number above the highest is accepted; the bitmap shifts by the difference;
+  \item a number inside the window is accepted once, then its bit is set;
+  \item a number already marked, or 64 or more below the highest, is a replay.
+\end{itemize}
+The state is persisted in SQLite, so a gateway restart does not reopen old numbers.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.42cm, y=0.6cm]
+\foreach \i in {0,...,15} {
+  \pgfmathsetmacro{\filled}{(\i==0 || \i==1 || \i==2 || \i==4 || \i==5 || \i==8 || \i==9) ? 1 : 0}
+  \ifdim\filled pt>0.5pt
+    \draw[fill=proofc!35] (-\i,0) rectangle (-\i+1,1);
+  \else
+    \draw[fill=white] (-\i,0) rectangle (-\i+1,1);
+  \fi
+}
+\node[font=\scriptsize, anchor=west] at (1.2,0.5) {$\leftarrow$ highest accepted = 1000 (bit 0)};
+\node[font=\scriptsize, anchor=north] at (0.5,-0.05) {1000};
+\node[font=\scriptsize, anchor=north] at (-2.5,-0.05) {997};
+\node[font=\scriptsize, anchor=north] at (-14.5,-0.05) {985};
+\node[font=\scriptsize] at (-16.3,0.5) {$\cdots$};
+\draw[decorate, decoration={brace, amplitude=4pt}, inktwo] (-15,1.15) -- node[above=4pt, font=\scriptsize, text=inktwo]{64-bit window (16 shown): marked = already accepted} (1,1.15);
+\node[font=\scriptsize, align=left, anchor=north west] at (-15,-1.0)
+ {seq 997: inside the window, not marked $\Rightarrow$ accepted, then marked.\quad
+  seq 996: marked $\Rightarrow$ \textcolor{badc}{replay}.\\
+  seq 930: 70 below the highest $\Rightarrow$ \textcolor{badc}{replay} (too old).\quad
+  seq 1003: above $\Rightarrow$ accepted; window shifts by 3.};
+\end{tikzpicture}
+\caption{Per-device anti-replay window kept by the gateway.}
+\label{fig:replay}
+\end{figure}
+
+% =====================================================================
+\section{Records, batches and anchoring}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=5mm]
+\node[blk=edgec, text width=2.3cm] (a) {\textbf{Sign}\\\scriptsize ESP32, every 5\,s, per machine};
+\node[blk=sitec, text width=2.3cm, right=of a] (b) {\textbf{Check}\\\scriptsize 9 gateway checks};
+\node[blk=sitec, text width=2.3cm, right=of b] (c) {\textbf{Store raw}\\\scriptsize body + signature, SQLite};
+\node[blk=sitec, text width=2.3cm, right=of c] (d) {\textbf{Record}\\\scriptsize per machine and period};
+\node[blk=sitec, text width=2.3cm, right=of d] (e) {\textbf{Merkle batch}\\\scriptsize per site and period, chained};
+\node[blk=pubc, text width=2.3cm, right=of e] (f) {\textbf{Anchor}\\\scriptsize root on Hedera HCS};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\x) -- (\y);
+\path (c.south) -- (f.south) coordinate[midway] (mid);
+\node[blk=auditc, text width=12.2cm, anchor=north] (v) at ($(mid)+(0,-0.9)$)
+  {\textbf{Verify} (anyone): re-check every signature $\rightarrow$ rebuild every record $\rightarrow$ rebuild every root $\rightarrow$ compare with Hedera};
+\draw[arr, dashed] (c.south) -- node[lab, left]{signed raw data} (c.south |- v.north);
+\draw[arr, dashed] (f.south) -- node[lab, right]{public root} (f.south |- v.north);
+\end{tikzpicture}}
+\caption{The proof chain. The verifier starts from the signed raw data and the public ledger, never from the gateway's
+records or roots.}
+\label{fig:chain}
+\end{figure}
+
+\subsection{Records}
+Every period (15\,min in production, 1\,min in development mode), aligned to Unix time, the gateway builds one record per machine
+of each \emph{measured} site. A record holds, per variable, the mean, minimum and maximum; the energy of every power variable
+(trapezoidal rule over the timestamps, with no energy across gaps longer than 30\,s); the number of readings and the sequence
+range; any shared-sensor sources; and a digest of the raw bodies:
+\[
+\mathit{raw\_digest} = \mathrm{SHA256}\big(\mathrm{SHA256}(b_1)\,\|\,\mathrm{SHA256}(b_2)\,\|\,\cdots\big)\quad\text{in sequence order.}
+\]
+Records are serialised as canonical JSON: keys sorted, no whitespace, UTF-8, floats rounded to 6 decimals, $-0.0$ written as $0.0$,
+NaN and infinity forbidden. Two implementations that agree on the data therefore agree on the bytes, and on the hash.
+Simulated readings never enter a real record: the builder refuses them, and the verifier flags any it finds among real data.
+
+\subsection{Merkle tree}
+All records of one site and period form a batch. Leaves are ordered by machine id and hashed with domain separation, as in
+Certificate Transparency (RFC~6962):
+\[
+\mathrm{leaf}(r) = \mathrm{SHA256}(\mathtt{0x00}\,\|\,r),\qquad \mathrm{node}(l, r) = \mathrm{SHA256}(\mathtt{0x01}\,\|\,l\,\|\,r).
+\]
+The prefixes stop a leaf being passed off as an inner node. An odd node at the end of a level is \emph{promoted} unchanged,
+never duplicated, so two different leaf lists cannot produce the same root. An \emph{inclusion proof} (the sibling hashes on the
+path to the root) proves that one machine's record is in the batch without revealing the others: selective disclosure to an
+auditor (Fig.~\ref{fig:merkle}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  lf/.style={draw, rounded corners=2pt, font=\scriptsize, minimum width=1.9cm, minimum height=0.65cm, align=center},
+  nd/.style={draw, rounded corners=2pt, font=\scriptsize, minimum width=1.5cm, minimum height=0.6cm, align=center}]
+\node[lf, fill=proofc!20] (l1) at (0,0) {ambient\_1};
+\node[lf, fill=okc!20, very thick] (l2) at (2.3,0) {heater\_1};
+\node[lf] (l3) at (4.6,0) {meter\_out\_1};
+\node[lf] (l4) at (6.9,0) {pump\_1};
+\node[lf] (l5) at (9.2,0) {tank\_hot\_1};
+\node[nd] (n1) at (1.15,1.4) {$H_{12}$};
+\node[nd, fill=proofc!20] (n2) at (5.75,1.4) {$H_{34}$};
+\node[nd] (n3) at (9.2,1.4) {$H_5$ \textit{(promoted)}};
+\node[nd] (m1) at (3.45,2.8) {$H_{1234}$};
+\node[nd, fill=proofc!20] (m2) at (9.2,2.8) {$H_5$ \textit{(promoted)}};
+\node[nd, fill=ttlblue!25, very thick] (r) at (6.3,4.2) {\textbf{root} $\rightarrow$ Hedera};
+\draw (l1.north) -- (n1.south); \draw (l2.north) -- (n1.south);
+\draw (l3.north) -- (n2.south); \draw (l4.north) -- (n2.south);
+\draw (l5.north) -- (n3.south);
+\draw (n1.north) -- (m1.south); \draw (n2.north) -- (m1.south);
+\draw (n3.north) -- (m2.south);
+\draw (m1.north) -- (r.south); \draw (m2.north) -- (r.south);
+\node[font=\scriptsize, text=inktwo, align=left, anchor=west] at (10.6,0.7) {Leaves: records of site1\\ for one period, by machine id};
+\end{tikzpicture}
+
+\medskip
+\begin{minipage}{0.93\textwidth}\scriptsize
+Proving that the record of \textbf{heater\_1} (green) is in the anchored batch: the auditor receives that record and the
+siblings on its path, here the leaf hash of ambient\_1, then $H_{34}$, then $H_5$ (blue). Hashing upward must give the anchored
+root. The other records are not revealed. With $n$ leaves the proof has about $\lceil \log_2 n \rceil$ hashes of 32 bytes.
+\end{minipage}
+\caption{Merkle batch with an odd leaf promoted, and an inclusion proof for one record (illustration with five machines).}
+\label{fig:merkle}
+\end{figure}
+
+\subsection{Anchoring on Hedera}
+The Hedera Consensus Service (HCS) gives each message on a topic a sequence number and a consensus timestamp that cannot change.
+The project uses one testnet topic (created 13 November 2026; identifier withheld for anonymous review). Its admin and submit keys are the gateway
+operator's key, so only the gateway can post. Every message is at most 1024 bytes:
+\begin{verbatim}
+batch       {"v":1,"type":"batch","site":"site1","batch":"site1:<start>",
+             "start":<s>,"end":<s>,"n":4,"root":"<hex>","prev":"<hex|null>"}
+settlement  {"v":1,"type":"settlement","id":"pipe_12:<start>",
+             "pipe":"pipe_12","start":<s>,"end":<s>,
+             "sent_kwh":...,"received_kwh":...,"lambda":null,
+             "sha256":"<hex>"}                      (status ok only)
+contract    {"v":1,"type":"config","kind":"site","deployment":"...",
+             "sha256":"<hex>"}
+key         {"v":1,"type":"config","kind":"key","kid":"esp32-01",
+             "alg":"ed25519","pubkey":"<b64>","site":"site1",
+             "source":"measured","machines":[...],"date":"..."}
+\end{verbatim}
+Each site's batches form a hash chain through \code{prev}, so a dropped or reordered batch breaks the chain. The contract hash is
+anchored at every gateway start, so every period can be checked against the exact plant definition in force. The twin's virtual
+pipe is settled as \code{settlement_sim}, a separate message type that never mixes with real settlements.
+
+\subsection{The outbox}
+Ingestion never waits for Hedera or the graph database. Roots, settlements and registry entries go to an outbox in SQLite. One
+thread per backend retries with a back-off of 5\,s doubling up to 30\,s in development and 300\,s otherwise, and sends everything
+it owes, oldest first, once the backend answers. A message keeps its original period, because the period is inside the message.
+Graph writes are idempotent (\code{MERGE}).
+
+% =====================================================================
+\section{Settlement between two meters}
+
+Each side signs its own pipe meter: flow $f$ (L/min) and supply and return temperatures. For every pipe and period the gateway
+computes, \emph{from the signed raw readings},
+\[
+\dot Q(t) = \frac{\rho f(t)}{60}\,c_p\,\big(T_{\mathrm{sup}}(t) - T_{\mathrm{ret}}(t)\big),\qquad
+E = \int \dot Q\,dt,\qquad
+L = 100\,\frac{E_{\mathrm{sent}} - E_{\mathrm{recv}}}{E_{\mathrm{sent}}},
+\]
+with $c_p = 4186$\,J/(kg\,K) and $\rho = 1$\,kg/L.
+
+\begin{table}[H]
+\centering\small
+\caption{Settlement statuses}\label{tab:settle}
+\begin{tabularx}{\textwidth}{@{}L{2.2cm}YL{4.0cm}@{}}
+\toprule
+\textbf{Status} & \textbf{When} & \textbf{Consequence} \\
+\midrule
+\code{ok} & $-m \le L \le \ell + m$: expected loss $\ell = 5\,\%$, margin $m = 5\,\%$ & anchored on Hedera \\
+\code{mismatch} & outside that band, or one meter sent no signed reading & critical alert; flagged in the proof graph; never anchored as a settlement \\
+\code{unmetered} & a meter read below the flowmeter's 1.0\,L/min range & neither compared nor anchored \\
+\code{warming_up} & a board was still in its boot-safe mode & start-up, not a metering result; never anchored \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Why both ends.} Site~1 gains by over-claiming the heat it sent; site~2 gains by under-claiming the heat it received.
+Each signs only its own meter, so neither can change the other's figure, and a bias on either side moves $L$ out of the band.
+On the live stack, an over-claim by the sending meter was flagged within one period (``loss 21.9\,\% $>$ 10\,\%'', 51\,s in
+development mode).
+
+\subsection{Ledger privacy: current state and planned change}
+Today, an \code{ok} settlement message carries the two energies in clear next to the settlement's hash. Any statement that ``the
+ledger holds only the fingerprint'' is therefore false for settlements; it is true for batches, which carry only roots. The team
+decided to move to \textbf{salted, hash-only settlement commitments}: the ledger will carry $\mathrm{SHA256}(\mathit{salt}\,\|\,
+\mathit{settlement})$ only, with the salt kept off-ledger and revealed to an auditor. The salt is required: small energy values have
+few possible encodings and could otherwise be recovered by trying them all. The verifier must keep reading the older,
+clear-text messages.
+
+% =====================================================================
+\section{Independent verification}
+
+The verifier (\file{security/verify.py}) is the auditor's tool. It runs on a \emph{copy} of the raw data.
+
+\begin{keybox}{What the verifier trusts, and what it does not}
+\textbf{Trusted:} the signed raw bodies; \code{devices.json} (itself checked against the key registry on Hedera); the site
+contract; the topic id; Hedera, read through the public mirror node.\\
+\textbf{Not trusted:} the records, roots and topic ids stored in the gateway's database. They are used only to explain what changed.
+\end{keybox}
+
+\noindent For each anchored batch it:
+\begin{enumerate}[leftmargin=*]
+  \item re-checks the Ed25519 signature of every raw reading and attributes it by the \emph{signed} body;
+  \item rebuilds every record of the period from those readings, and the Merkle root from the records;
+  \item fetches the anchored message from the mirror node and compares the roots;
+  \item checks the \code{prev} chain against the previous anchored batch of the site;
+  \item optionally, for one machine, builds and checks its Merkle inclusion proof;
+  \item re-checks anchored settlements from the signed meter readings.
+\end{enumerate}
+\noindent With \code{--keys} it checks \code{devices.json} against the registry entries on the topic. The verdict is
+\textsc{untouched} (exit 0) or \textsc{tampered} (exit 2), with 3 for ``nothing anchored yet'' and 4 for ``Hedera unreachable''.
+When a root differs, it reports which machine's raw data no longer matches its anchored record, and whether the local root was
+rewritten too.
+
+\noindent\textbf{Why a careful attacker still fails.} Changing a stored value breaks its signature. Recomputing the record and the
+local root does not help, because the reference root is on Hedera. Forging the signature needs the device key. Posting a new root
+needs the operator key, and even then the new root would have to match data that carries valid device signatures.
+
+% =====================================================================
+\section{Evidence}
+
+\begin{table}[H]
+\centering\small
+\caption{What has been shown, and where}\label{tab:evidence}
+\begin{tabularx}{\textwidth}{@{}L{4.1cm}YL{3.4cm}@{}}
+\toprule
+\textbf{Check} & \textbf{Result} & \textbf{Source} \\
+\midrule
+First live end-to-end run (13 Nov) & fake device $\rightarrow$ TLS $\rightarrow$ gateway $\rightarrow$ Merkle batch $\rightarrow$ topic $\rightarrow$ verifier: \textsc{untouched}; one flipped byte in a copy: \textsc{tampered}; rewriting the local record and root as well: still \textsc{tampered} & \file{docs/hedera.md} \\
+Attacks on the live stack (17 Nov) & 1 replayed and 2 forged packets rejected (\code{replay}, \code{bad_sig} $\times$2), shown on the dashboard in 2.5\,s; an edited database copy reported \textsc{tampered} & \file{docs/runs/2026-11-17/} \\
+Over-claim across the pipe (17 Nov) & settlement mismatch, loss 21.9\,\% against a 10\,\% tolerance, 51\,s after the start & \file{docs/runs/2026-11-17/} \\
+Firmware C as virtual boards (18 Nov) & every packet the firmware signed was accepted (0 rejects); periods anchored & \file{docs/runs/2026-11-18/} \\
+Outages (15 Nov) & graph database killed 92\,s: drained 9\,s after restart; Hedera cut: 4 roots anchored 24--81\,s after their period, with the original period; Internet loss: drained without restart & \file{docs/run.md} \S6 \\
+Key registry & entries for the three devices on the topic; \code{verify.py --keys}: all keys registered & \file{docs/hedera.md} \\
+Ledger volume (by 20 Nov) & 5{,}653 messages: 3{,}103 batch roots, 1{,}287 pipe settlements, 1{,}247 twin settlements, 16 contract and key entries & public mirror node, counted 29 Nov \\
+Automated tests (30 Nov) & \code{security}: 160 passed, 4 skipped; \code{gateway}: 165 passed, 5 skipped; 0 failed & local run on \code{fe42f4b} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Anyone can read the topic on a public explorer; its identifier is withheld for anonymous review.
+
+% =====================================================================
+\section{Residual risks and roadmap}\label{sec:risks}
+
+\begin{table}[H]
+\centering\small
+\caption{Residual risks, stated plainly}\label{tab:risks}
+\begin{tabularx}{\textwidth}{@{}L{3.6cm}YL{4.2cm}@{}}
+\toprule
+\textbf{Risk} & \textbf{Why it matters} & \textbf{Planned response} \\
+\midrule
+Settlement energies in clear on the ledger & business data is public & salted hash-only commitments (decided; planned for 3 Dec) \\
+Signing key in unencrypted flash; no secure boot & a stolen board reveals its key & flash encryption and secure boot on a spare ESP32 first (eFuses are irreversible); a secure element later; revoke on loss \\
+Development keys on a test network & testnet data is for demonstration and may be reset & new keys at commissioning; anchor on mainnet in production \\
+Pre-signing fraud or a faulty sensor & signed but wrong & calibration, seals, two-sided metering, twin divergence and drift alerts, accredited verifier \\
+Laptop compromised before anchoring & a period not yet anchored can be withheld or altered & short periods; raw packets stay individually signed \\
+Raw data only on the laptop & losing the database makes past periods unverifiable & offline backups (never in git); replicated storage in production \\
+Unexplained clock-skew rejects & about 213{,}000 \code{clock_skew} rejects on 18--19 Nov, for all three devices & time-sync check on the venue network; authenticated time source \\
+Silent meter treated as mismatch & a network cut looks like an over-claim & an explicit ``incomplete'' status \\
+Device authentication by password over TLS & the signature authenticates data, the password only gates the broker & mutual TLS with per-device certificates \\
+Single operator key & if stolen, fake roots could be posted (they still would not match signed data) & key held in a hardware module; monitor the topic \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Alignment with standards}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{IEC~62443} (industrial security): the system is organised as zones (field, edge, site, public ledger) and conduits
+        with their own protection (Fig.~\ref{fig:zones}); setpoints never come straight from a cloud.
+  \item \textbf{NIST SP~800-82r3} (OT security): reference for the threat model and for separating control from IT.
+  \item \textbf{MRV, ISO~50001, ISO~14064-3:} the chain gives an auditor signed, ordered, tamper-evident data and a public
+        timestamp, shortening verification. It does not replace the accredited verifier's judgement.
+  \item \textbf{Cryptographic standards:} Ed25519 (RFC~8032); Merkle hashing with domain separation as in RFC~6962.
+\end{itemize}
+
+\end{document}

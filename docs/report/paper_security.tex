@@ -1,0 +1,511 @@
+% =====================================================================
+%  Security paper (IEEE conference format) -- anonymous submission
+%  Compile with pdfLaTeX (Overleaf default). Self-contained: no image files.
+%  Sources: contract/README.md, security/README.md, security/*, security/verify.py,
+%  gateway/{ingest,store,anchor,settle,outbox,config}.py, infra/*, docs/hedera.md,
+%  docs/runs/*, docs/run.md, public mirror-node count of 29 Nov (repository main @ fe42f4b).
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+% ---- palette (validated): ours = blue; neutral inks
+\definecolor{ours}{HTML}{257DE0}
+\definecolor{gridc}{HTML}{E7E7E7}
+\definecolor{axisc}{HTML}{C2C2C2}
+\definecolor{inkone}{HTML}{191919}
+\definecolor{inktwo}{HTML}{666666}
+\definecolor{fieldc}{RGB}{214,232,252}
+\definecolor{edgec}{RGB}{220,242,226}
+\definecolor{sitec}{RGB}{255,243,214}
+\definecolor{pubc}{RGB}{233,226,250}
+\definecolor{auditc}{RGB}{240,240,240}
+\definecolor{badc}{RGB}{236,70,71}
+\definecolor{okc}{RGB}{30,120,60}
+
+\tikzset{
+  blk/.style={draw, rounded corners=2pt, align=center, font=\small, inner sep=4pt, fill=#1},
+  blk/.default=white,
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  lab/.style={font=\scriptsize, align=center, inner sep=1.5pt},
+  zone/.style={draw=gray, dashed, rounded corners=4pt, fill=#1},
+}
+\pgfplotsset{
+  chart/.style={
+    scale only axis, axis lines*=left,
+    axis line style={axisc, line width=0.4pt}, every tick/.style={axisc, line width=0.4pt},
+    major tick length=2pt, grid style={gridc, line width=0.3pt},
+    tick label style={font=\scriptsize, text=inktwo}, label style={font=\scriptsize, text=inktwo},
+    title style={font=\scriptsize\bfseries, text=inkone, at={(0,1)}, anchor=south west, inner xsep=0pt},
+  },
+}
+
+\begin{document}
+
+\title{Tamper-Evident Inter-Factory Energy Metering: Signed Edge Telemetry, Merkle Anchoring on a Public Ledger and Two-Party Settlement}
+
+% Anonymous submission: no author names or affiliation, per the challenge rules.
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{\textit{Affiliation withheld for anonymous review}}}
+\hypersetup{pdfauthor={}}
+
+\maketitle
+
+\begin{abstract}
+When two factories exchange heat through a pipe, each owns one of the two meters and gains by biasing it. We present the trust
+layer of a trigeneration testbed, which makes every energy figure of such an exchange tamper-evident and publicly verifiable without trusting the
+operator's database. Each node's ESP32 signs 5\,s telemetry windows with Ed25519. A gateway admits a packet only after nine ordered
+checks, including a binding of each key to its machines in a machine-readable site contract and a 64-wide anti-replay window.
+Per-period records in canonical JSON form a domain-separated Merkle batch per site, chained to the previous batch and anchored on the
+Hedera Consensus Service; an outbox keeps ingestion independent of the ledger. The pipe is settled every period from the two signed
+meters, and an over-claim beyond the pipe's tolerance is flagged. An independent verifier rebuilds every root from the signed raw
+data and compares it with the ledger. On the live stack, forged and replayed packets were rejected within 2.5\,s, an edited database
+copy was reported as tampered, and an over-claim was flagged within one period; 5{,}653 messages were anchored on a public testnet
+topic. We state the residual risks, including settlement energies that are currently published in clear.
+\end{abstract}
+
+\begin{IEEEkeywords}
+tamper-evident logging, Ed25519, Merkle tree, Hedera Consensus Service, energy metering, settlement, MRV, OT security
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+Recovering one factory's waste heat for a neighbour's cold demand raises the useful share of primary energy~\cite{wu2006cchp}, but
+it creates a billing problem. Site~A's meter reports the heat sent, site~B's meter the heat received, and each party owns one meter.
+Spreadsheets or one party's cloud cannot settle a dispute, and an auditor verifying energy performance~\cite{iso50001} or a
+greenhouse-gas statement~\cite{iso14064} has to reconstruct the evidence afterwards. We call this \emph{proof loss}.
+
+This paper specifies and evaluates the trust layer of the testbed described in~\cite{comp_main}; the node hardware is described
+in~\cite{comp_hw}. Our contributions are:
+\begin{enumerate}
+  \item a \textbf{threat model} for two-party energy metering, with explicit trust assumptions and an explicit list of what is not covered;
+  \item an \textbf{end-to-end design}: firmware signatures, contract-bound keys, a persisted anti-replay window, canonical
+        per-period records, domain-separated Merkle batches chained and anchored on a public ledger, and an outbox;
+  \item a \textbf{two-meter settlement} with a tolerance band and statuses that keep untrustworthy periods out of the books;
+  \item an \textbf{independent verifier} that trusts only signed raw data and the ledger;
+  \item an \textbf{evaluation} on the live stack and a statement of residual risks.
+\end{enumerate}
+
+\textbf{The claim, precisely.} Every reading used in a record, a settlement or a bill was signed by the key registered for that
+machine, was accepted once and in order, and has not changed since its period was anchored. The design does \emph{not} prove that a
+reading was correct when measured: a miscalibrated sensor, or a value faked before signing, is signed like any other. These are hash
+commitments, not zero-knowledge proofs.
+
+% =====================================================================
+\section{Related Work}
+
+Secure audit logs make past entries tamper-evident for forensic use~\cite{schneier1999logs}; tamper-evident logging with history
+trees makes membership and consistency efficiently provable~\cite{crosby2009tamper}; Certificate Transparency applies domain-separated
+Merkle trees to public, append-only logs~\cite{rfc6962}. Anchoring a hash in a widely witnessed medium is the classic answer to
+trusted time-stamping~\cite{haber1991timestamp}. Blockchain proposals for energy span metering, billing and certificates~\cite{andoni2019blockchain};
+many put the measurements themselves on chain, whereas we keep raw data local and publish only per-period commitments, ordered by
+the hashgraph-based Hedera Consensus Service (HCS)~\cite{baird2016hashgraph}. Our zoning follows IEC~62443~\cite{iec62443} and
+NIST SP~800-82r3~\cite{nist80082}, and our anti-replay window follows the IPsec design~\cite{rfc4303}.
+
+% =====================================================================
+\section{System and Threat Model}
+
+\subsection{System and zones}
+Fig.~\ref{fig:zones} groups the components into zones. An STM32 controls each node and never needs the network to stay safe. Only
+the ESP32 holds a signing key. Only the gateway reads raw telemetry and only its operator key can post to the ledger topic. Readers
+(planner, setpoint keeper, dashboard, Asset Administration Shell adapter) receive the verified feed. The verifier works on a copy of
+the raw data and on public ledger reads.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\draw[zone=fieldc] (-0.2,-3.9) rectangle (2.8,2.4);
+\node[font=\small\bfseries, anchor=north west] at (-0.1,2.35) {Field};
+\draw[zone=edgec] (3.9,-3.9) rectangle (6.9,2.4);
+\node[font=\small\bfseries, anchor=north west] at (4.0,2.35) {Edge};
+\draw[zone=sitec] (8.3,-3.9) rectangle (15.5,2.4);
+\node[font=\small\bfseries, anchor=north west] at (8.4,2.35) {Site (gateway host)};
+\draw[zone=pubc] (16.6,-0.9) rectangle (20.4,2.4);
+\node[font=\small\bfseries, anchor=north west] at (16.7,2.35) {Public ledger};
+\draw[zone=auditc] (16.6,-3.9) rectangle (20.4,-1.5);
+\node[font=\small\bfseries, anchor=north west] at (16.7,-1.55) {Auditor};
+\node[blk=white, text width=2.2cm] (stm) at (1.3,0.6) {\textbf{STM32}\\\scriptsize sensors, control, safety};
+\node[blk=white, text width=2.3cm] (esp) at (5.4,0.6) {\textbf{ESP32}\\\scriptsize Ed25519 key\\ in NVS, seq};
+\node[blk=white, text width=1.9cm] (nats) at (9.6,0.6) {\textbf{Broker}\\\scriptsize TLS, ACLs};
+\node[blk=white, text width=2.5cm] (gw) at (13.8,0.6) {\textbf{Gateway}\\\scriptsize checks, records,\\ settlements};
+\node[blk=white, text width=2.5cm] (db) at (13.8,-1.35) {\textbf{SQLite}\\\scriptsize signed raw data,\\ outbox};
+\node[blk=white, text width=2.5cm] (neo) at (13.8,-3.15) {\textbf{Graph DB}\\\scriptsize proof graph};
+\node[blk=white, text width=1.9cm] (rd) at (9.6,-1.9) {\scriptsize planner, keeper,\\ dashboard, AAS};
+\node[blk=white, text width=3.0cm] (hcs) at (18.5,1.15) {\textbf{Hedera HCS}\\\scriptsize roots, settlements,\\ contract and keys};
+\node[blk=white, text width=3.0cm] (mir) at (18.5,-0.35) {\scriptsize mirror node, HashScan};
+\node[blk=white, text width=3.0cm] (ver) at (18.5,-2.9) {\textbf{Verifier}\\\scriptsize UNTOUCHED / TAMPERED};
+\draw[arr] (stm) -- node[lab, above]{UART} node[lab, below]{frames} (esp);
+\draw[arr] (esp) -- node[lab, above]{signed} node[lab, below]{MQTT, TLS} (nats);
+\draw[arr] ([yshift=5pt]nats.east) -- node[lab, above]{raw telemetry} ([yshift=5pt]gw.west);
+\draw[arr] ([yshift=-5pt]gw.west) -- node[lab, below]{verified feed} ([yshift=-5pt]nats.east);
+\draw[arr] (gw) -- (db);
+\draw[arr] (db) -- (neo);
+\draw[arr] (nats) -- node[lab, right]{verified only} (rd);
+\draw[arr] (db.east) -- node[lab, above, sloped]{outbox: roots} (hcs.west);
+\draw[arr] (hcs) -- (mir);
+\draw[arr, dashed] (mir) -- node[lab, right]{public reads} (ver);
+\draw[arr, dashed] (db.south east) -- node[lab, below, sloped]{raw data copy} (ver.west);
+\end{tikzpicture}}
+\caption{Zones and conduits. The verifier trusts the signed raw data and the public ledger, not the gateway's database.}
+\label{fig:zones}
+\end{figure*}
+
+\subsection{Attackers and goals}
+We consider an outsider on the Wi-Fi; a rogue or cloned device; one of the two factories trying to over-bill; an insider able to edit
+the gateway's database; and a compromised reader. The goals are authenticity of origin, integrity after signing and after anchoring,
+freshness and order (each reading accepted once, gaps visible), strict separation of real and simulated data, fair settlement, public
+verifiability, plant availability independent of the network, and confidentiality in transit. Table~\ref{tab:threats} maps threats to
+defences.
+
+\begin{table}[t]
+\caption{Threats and defences}\label{tab:threats}
+\centering\footnotesize
+\begin{tabular}{@{}L{2.6cm}L{5.0cm}@{}}
+\toprule
+\textbf{Threat} & \textbf{Defence} \\
+\midrule
+Forged telemetry & Ed25519 over the exact body bytes; unknown or revoked key rejected \\
+Replay & per-device sequence numbers; 64-wide window, persisted \\
+Device A signs for B & key-to-machine binding in the contract; broker publish ACL \\
+Twin data sold as real & source inside the signed body; builders refuse simulated rows \\
+Stale or back-dated data & $\pm$5\,min clock check; closed periods reject late packets \\
+Network eavesdropping & TLS on MQTT, broker and WebSocket \\
+DB edited afterwards & per-site Merkle root on HCS; verifier rebuilds from signed data \\
+Batch dropped or reordered & each batch carries the previous root (\code{prev}) \\
+Fake roots posted & topic submit key = gateway operator key \\
+Public key swapped & key registry anchored on HCS \\
+Over-billing & both ends sign their own meter; mismatch flag \\
+Malicious configuration & semantic contract check; contract hash anchored \\
+Compromised reader & read-only users; no access to raw telemetry \\
+\midrule
+\emph{Not covered} & wrong sensor or value faked before signing; stolen board (until flash encryption); data altered before its period is anchored \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Design}
+
+\subsection{Keys and primitives}
+Device signatures use Ed25519~\cite{bernstein2012ed25519,rfc8032}; records, Merkle nodes and the contract use SHA-256; the HCS
+operator account uses ECDSA secp256k1; the broker uses TLS with an ECDSA P-256 server certificate from a project CA, and
+stores passwords as bcrypt hashes~\cite{provos1999bcrypt}. A device key is generated on the gateway host, provisioned once into the
+ESP32's NVS together with its key id and source, and registered on the topic as \{key id, algorithm, public key, site, source,
+machines, date\}. Rotation and revocation publish a new registry entry; the latest per device counts.
+
+\subsection{Signed envelope}
+Each message is $\{v,\ \mathit{kid},\ \mathit{body},\ \mathit{sig}\}$, where the body is a JSON \emph{string} carrying device,
+machine, sequence number, millisecond timestamp, source and values, and the signature covers its exact UTF-8 bytes; nothing is ever
+re-serialised, so C and Python number formatting cannot break a signature. The sequence number strictly increases per device across
+all its messages and survives reboots. The source is provisioned per board and signed, so a twin can never sign as \emph{measured}.
+
+\subsection{Transport and authorisation}
+Devices publish over MQTT~3.1.1~\cite{mqtt311} with TLS to a NATS broker whose users and permissions are \emph{generated from the site
+contract}. A device may publish only its own machines' telemetry and heartbeats and subscribe only to its own setpoints; only the
+gateway reads raw telemetry and publishes the verified feed; the planner may publish only setpoint requests for the four real
+actuators; the dashboard and the AAS adapter publish nothing.
+
+\subsection{Gateway checks and the replay window}
+The gateway applies nine checks in order, stateless first and state changes last, in one database transaction (Table~\ref{tab:checks}).
+A passing packet is stored with its original body and signature and republished on the verified feed with the gateway version and the
+contract hash; a failing one is reported with its reason and reaches no reader.
+
+\begin{table}[t]
+\caption{Gateway checks, in order}\label{tab:checks}
+\centering\footnotesize
+\begin{tabular}{@{}rL{2.2cm}L{5.0cm}@{}}
+\toprule
+\# & \textbf{Check} & \textbf{Rejects when} \\
+\midrule
+1 & Subject & unknown site, or machine not of that site \\
+2 & Signature & malformed, unknown or revoked key, invalid signature \\
+3 & Key and body & key id $\neq$ body device, or body machine $\neq$ subject \\
+4 & Binding & the contract does not let this key sign this machine \\
+5 & Source & body source $\neq$ the site's source \\
+6 & Values & unknown variable, wrong type or unit, out of range \\
+7 & Clock & $|t_{\mathrm{packet}} - t_{\mathrm{gateway}}| > 5$\,min \\
+8 & Late & the packet's period is already closed \\
+9 & Replay & sequence number accepted before, or too old \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A strict ``greater than the last'' rule would reject legitimate packets that arrive slightly out of order, since two machines of one
+device publish in the same second. As in IPsec~\cite{rfc4303}, the gateway keeps per device the highest sequence number $s_{\max}$ and a
+64-bit bitmap $W$ of the numbers below it. A number $s > s_{\max}$ is accepted and $W$ shifts by $s - s_{\max}$; a number with
+$s_{\max} - s < 64$ is accepted once, then its bit is set; anything else is a replay (Fig.~\ref{fig:replay}). The state is persisted, so a
+restart does not reopen old numbers.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.36cm, y=0.5cm]
+\foreach \i in {0,...,15} {
+  \pgfmathsetmacro{\filled}{(\i==0 || \i==1 || \i==2 || \i==4 || \i==5 || \i==8 || \i==9) ? 1 : 0}
+  \ifdim\filled pt>0.5pt \draw[fill=ours!35] (-\i,0) rectangle (-\i+1,1);
+  \else \draw[fill=white] (-\i,0) rectangle (-\i+1,1); \fi
+}
+\node[font=\tiny, anchor=north] at (0.5,-0.05) {1000};
+\node[font=\tiny, anchor=north] at (-2.5,-0.05) {997};
+\node[font=\tiny, anchor=north] at (-14.5,-0.05) {985};
+\node[font=\scriptsize] at (-16.0,0.5) {$\cdots$};
+\draw[decorate, decoration={brace, amplitude=3pt}, inktwo] (-15,1.15) -- node[above=3pt, font=\tiny, text=inktwo]{window below $s_{\max} = 1000$ (16 of 64 bits shown; shaded = accepted)} (1,1.15);
+\node[font=\tiny, align=left, anchor=north west] at (-15,-1.0)
+ {997: in window, unmarked $\Rightarrow$ accepted.\quad 996: marked $\Rightarrow$ \textcolor{badc}{replay}.\\
+  930: 70 below $\Rightarrow$ \textcolor{badc}{replay}.\quad 1003: above $\Rightarrow$ accepted, window shifts by 3.};
+\end{tikzpicture}
+\caption{Per-device anti-replay window kept by the gateway.}
+\label{fig:replay}
+\end{figure}
+
+\subsection{Records and Merkle batches}
+Each period (15\,min in production, 1\,min in development), the gateway builds one record per machine of each measured site: per
+variable the mean, minimum and maximum, the energy of each power variable (trapezoidal rule, no energy across gaps over 30\,s), the
+count and sequence range, and
+\begin{equation}
+\mathit{raw\_digest} = H\big(H(b_1)\,\|\,H(b_2)\,\|\,\cdots\big),
+\end{equation}
+over the signed bodies $b_i$ in sequence order, with $H$ = SHA-256. Records are canonical JSON (sorted keys, no whitespace, floats
+rounded to six decimals, NaN forbidden), so implementations that agree on the data agree on the hash. A site's records for a period
+form a batch, hashed with domain separation as in~\cite{rfc6962}:
+\begin{equation}
+\mathrm{leaf}(r) = H(\mathtt{0x00}\|r),\quad \mathrm{node}(l,r) = H(\mathtt{0x01}\|l\|r).
+\end{equation}
+Leaves are ordered by machine id; an odd node is promoted, never duplicated, so two leaf lists cannot share a root. An inclusion proof
+discloses one machine's record to an auditor without revealing the others (Fig.~\ref{fig:merkle}). Simulated readings never enter a
+real record.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  lf/.style={draw, rounded corners=2pt, font=\scriptsize, minimum width=1.9cm, minimum height=0.65cm, align=center},
+  nd/.style={draw, rounded corners=2pt, font=\scriptsize, minimum width=1.5cm, minimum height=0.6cm, align=center}]
+\node[lf, fill=ours!20] (l1) at (0,0) {ambient\_1};
+\node[lf, fill=okc!20, very thick] (l2) at (2.3,0) {heater\_1};
+\node[lf] (l3) at (4.6,0) {meter\_out\_1};
+\node[lf] (l4) at (6.9,0) {pump\_1};
+\node[lf] (l5) at (9.2,0) {tank\_hot\_1};
+\node[nd] (n1) at (1.15,1.4) {$H_{12}$};
+\node[nd, fill=ours!20] (n2) at (5.75,1.4) {$H_{34}$};
+\node[nd] (n3) at (9.2,1.4) {$H_5$ \textit{(promoted)}};
+\node[nd] (m1) at (3.45,2.8) {$H_{1234}$};
+\node[nd, fill=ours!20] (m2) at (9.2,2.8) {$H_5$ \textit{(promoted)}};
+\node[nd, fill=ours!40, very thick] (r) at (6.3,4.2) {\textbf{root} $\rightarrow$ HCS};
+\draw (l1.north) -- (n1.south); \draw (l2.north) -- (n1.south);
+\draw (l3.north) -- (n2.south); \draw (l4.north) -- (n2.south);
+\draw (l5.north) -- (n3.south);
+\draw (n1.north) -- (m1.south); \draw (n2.north) -- (m1.south);
+\draw (n3.north) -- (m2.south);
+\draw (m1.north) -- (r.south); \draw (m2.north) -- (r.south);
+\end{tikzpicture}}
+\caption{A site's batch for one period (five machines). To prove that \texttt{heater\_1}'s record (green) is included, the auditor
+receives it with the shaded siblings; hashing upward must give the anchored root.}
+\label{fig:merkle}
+\end{figure}
+
+\subsection{Anchoring and the outbox}
+Each batch is posted to one HCS topic as \{type \code{batch}, site, period start and end, leaf count, root, \code{prev}\}, where
+\code{prev} is the site's previous root, so batches form a hash chain. The contract hash is anchored at every gateway start and key
+registry entries at every key change. The topic's admin and submit keys are the operator key, so only the gateway can post. Ingestion
+never waits for the ledger: messages go to an outbox in SQLite, retried per backend with a back-off from 5\,s doubling up to 300\,s
+(30\,s in development), oldest first; each keeps its original period because the period is inside the message. Fig.~\ref{fig:cost}a
+shows the trade-off between period length, ledger cost and the window during which data is not yet anchored.
+
+\subsection{Two-meter settlement}
+Each side signs its own pipe meter (flow $f$ in L/min, supply and return temperatures). From the signed raw readings, the gateway computes
+\begin{equation}
+E = \int \frac{\rho f}{60}\,c_p\,(T_{\mathrm{sup}} - T_{\mathrm{ret}})\,dt,\qquad L = 100\,\frac{E_{\mathrm{sent}} - E_{\mathrm{recv}}}{E_{\mathrm{sent}}},
+\end{equation}
+and declares the period \textsf{ok} if $-m \le L \le \ell + m$ (expected pipe loss $\ell = 5\,\%$, margin $m = 5\,\%$) and
+\textsf{mismatch} otherwise, or when one meter sent no signed reading. A period with a flow below the meter's 1.0\,L/min range is
+\textsf{unmetered}, and one in which a board was still booting is \textsf{warming\_up}; neither is compared nor anchored. Only
+\textsf{ok} settlements are anchored; a mismatch raises a critical alert and is flagged in the proof graph. Because each party signs
+only its own meter, neither can change the other's figure, and a bias on either side moves $L$ out of the band.
+
+% =====================================================================
+\section{Independent Verification}
+
+The verifier trusts only the signed raw bodies, the device public keys (themselves checked against the registry on the ledger), the
+site contract, the topic id and the ledger, read through the public mirror node. It never trusts the records, roots or topic ids in the
+gateway's database, which it uses only to explain differences. For each anchored batch it re-checks every signature, attributes each
+reading by its \emph{signed} body, rebuilds the records and the root, compares the root with the ledger, checks the \code{prev} chain
+and, on request, a machine's inclusion proof; it also re-checks anchored settlements. The verdict is \textsc{untouched} or
+\textsc{tampered}, with the machine whose raw data no longer matches its anchored record.
+
+A careful attacker still fails: changing a stored value breaks its signature; recomputing the record and the local root does not help,
+because the reference root is public; forging a signature needs the device key; and posting a new root needs the operator key, and even
+then it would have to match data carrying valid device signatures.
+
+% =====================================================================
+\section{Evaluation}
+
+Table~\ref{tab:evidence} summarises the evidence. All runs used one public Hedera testnet topic (identifier withheld for anonymous review); the live-stack
+runs were fed by the simulated rig and, on 18 November, by the firmware's own C code running as virtual boards.
+
+\begin{table}[t]
+\caption{Evidence}\label{tab:evidence}
+\centering\footnotesize
+\begin{tabular}{@{}L{2.0cm}L{5.6cm}@{}}
+\toprule
+\textbf{Run} & \textbf{Result} \\
+\midrule
+First end-to-end (13 Nov) & device $\rightarrow$ TLS $\rightarrow$ gateway $\rightarrow$ batch $\rightarrow$ topic $\rightarrow$ verifier: \textsc{untouched}; one flipped byte in a copy, with the local record and root rewritten too: \textsc{tampered} \\
+Attacks (17 Nov) & 1 replayed and 2 forged packets rejected (\code{replay}, \code{bad_sig} $\times$2) within 2.5\,s; edited DB copy \textsc{tampered} \\
+Over-claim (17 Nov) & settlement mismatch, loss 21.9\,\% vs.\ 10\,\% tolerance, 51\,s after the start (1\,min period) \\
+Virtual boards (18 Nov) & every packet signed by the firmware accepted; periods anchored \\
+Outages (15 Nov) & graph DB down 92\,s: drained 9\,s after restart; ledger cut: 4 roots anchored 24--81\,s after their period, with the original period; Internet loss: drained without restart \\
+Tests (30 Nov) & security 160 passed, gateway 165 passed, 0 failed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+By 20 November the topic held 5{,}653 messages (Fig.~\ref{fig:cost}b), readable by anyone on a public explorer. At the per-message fee assumed in
+our sizing (USD~0.0008), anchoring one root per site every 15\,min costs about USD~28 per year, against about USD~420 for 1\,min periods
+(Fig.~\ref{fig:cost}a); shorter periods shrink the window during which a compromised host could alter data before anchoring.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[chart, width=4.6cm, height=2.0cm,
+  ybar, bar width=9pt, ymajorgrids, ymin=0, ymax=480, ytick={0,200,400},
+  symbolic x coords={p1,p5,p15,p60}, xtick={p1,p5,p15,p60},
+  xticklabels={1\,min (dev), 5\,min, 15\,min (prod), 60\,min},
+  enlarge x limits=0.18, ylabel={USD per year},
+  nodes near coords, nodes near coords style={font=\tiny, text=inkone}, point meta=y,
+  title={(a) Ledger cost of one root per site, by period length}]
+\addplot[fill=ours, draw=none] coordinates {(p1,420) (p5,84) (p15,28) (p60,7)};
+\end{axis}
+\end{tikzpicture}\\[6pt]
+\begin{tikzpicture}
+\begin{axis}[chart, width=4.3cm, height=1.8cm,
+  xbar, bar width=5pt, xmajorgrids, xmin=0, xmax=3800, xtick={0,1000,2000,3000},
+  scaled x ticks=false, xticklabel style={/pgf/number format/.cd, set thousands separator={}},
+  symbolic y coords={keys,twin,pipe,roots}, ytick={keys,twin,pipe,roots},
+  yticklabels={Contract and key entries, Twin settlements, Pipe settlements, Merkle batch roots},
+  enlarge y limits=0.2, xlabel={Messages},
+  nodes near coords={\pgfmathprintnumber[set thousands separator={}]{\pgfplotspointmeta}},
+  nodes near coords style={font=\tiny, text=inkone}, point meta=x,
+  title={(b) Messages on the topic by 20 Nov 2026 (5653)}]
+\addplot[fill=ours, draw=none] coordinates {(3103,roots) (1287,pipe) (1247,twin) (16,keys)};
+\end{axis}
+\end{tikzpicture}
+\caption{(a) Annual ledger cost of anchoring one root per site, computed at USD~0.0008 per message (35{,}040 messages a year at
+15\,min); settlements add one message per pipe and period. (b) Messages anchored on the public testnet topic.}
+\label{fig:cost}
+\end{figure}
+
+% =====================================================================
+\section{Discussion and Residual Risks}
+
+\begin{itemize}
+  \item \textbf{Settlement privacy.} Settlement messages currently carry both energies in clear next to their hash, so business data is
+        public; batches carry only roots. The planned fix anchors $H(\mathit{salt}\|\mathit{settlement})$ only, with the salt revealed
+        to the auditor; the salt matters because small energy values could otherwise be found by trying them all.
+  \item \textbf{Key protection.} Signing keys sit in unencrypted ESP32 flash and are development keys on a test network; flash
+        encryption, secure boot and commissioning keys are planned, and production anchoring belongs on mainnet.
+  \item \textbf{Pre-signing fraud.} A wrong sensor is signed like a right one. Two-sided metering, the digital twin's divergence and
+        drift alerts~\cite{comp_main}, calibration and seals make it detectable and costly, not impossible.
+  \item \textbf{Host compromise.} A period not yet anchored can be withheld or altered; the exposure is one period plus the outbox delay.
+  \item \textbf{Operations.} About 213{,}000 clock-skew rejects were logged on 18--19 November across all three devices, cause not yet
+        established; a silent meter currently yields a mismatch rather than an ``incomplete'' period; and the raw database must be backed
+        up, since past periods cannot be re-verified without it.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+
+Signing at the node, binding keys to machines in a machine-readable contract, checking every packet before use, and anchoring chained,
+domain-separated Merkle roots on a public ledger make inter-factory energy figures tamper-evident and verifiable by anyone, without
+trusting the operator. Settling from two independently signed meters turns over-billing into a flagged event rather than a dispute. The
+design shortens the verifier's work under ISO~14064-3~\cite{iso14064} without replacing the verifier's judgement. The next steps are
+salted hash-only settlements, protected device keys, and a bill co-signed by both parties every period.
+
+% =====================================================================
+\section*{AI-Use Statement}
+Part of the code and documentation was written with the assistance of Claude Code (Anthropic); every number in this paper was checked
+against the project repository and its run logs. Acknowledgments are omitted for anonymous review.
+
+\begin{thebibliography}{99}
+
+\bibitem{comp_main}
+Anonymous, ``Smart and provable trigeneration: Signed edge telemetry, ledger-anchored
+settlement and predictive control for inter-factory waste-heat exchange,'' submission to the IEEE TSYP14 IAS Challenge, Dec. 2026.
+
+\bibitem{comp_hw}
+Anonymous, ``Separating safety from proof: A dual-microcontroller edge node for a
+verifiable trigeneration testbed,'' companion submission to the IEEE TSYP14 IAS Challenge, Dec. 2026.
+
+\bibitem{wu2006cchp}
+D.~W. Wu and R.~Z. Wang, ``Combined cooling, heating and power: A review,'' \emph{Progress in Energy and Combustion Science},
+vol.~32, no.~5--6, pp.~459--495, 2006.
+
+\bibitem{iso50001}
+\emph{Energy Management Systems --- Requirements with Guidance for Use}, ISO 50001:2018, 2018.
+
+\bibitem{iso14064}
+\emph{Greenhouse Gases --- Part 3: Specification with Guidance for the Verification and Validation of Greenhouse Gas Statements},
+ISO 14064-3:2019, 2019.
+
+\bibitem{schneier1999logs}
+B.~Schneier and J.~Kelsey, ``Secure audit logs to support computer forensics,'' \emph{ACM Transactions on Information and System
+Security}, vol.~2, no.~2, pp.~159--176, 1999.
+
+\bibitem{crosby2009tamper}
+S.~A. Crosby and D.~S. Wallach, ``Efficient data structures for tamper-evident logging,'' in \emph{Proc. 18th USENIX Security
+Symposium}, 2009, pp.~317--334.
+
+\bibitem{rfc6962}
+B.~Laurie, A.~Langley, and E.~Kasper, ``Certificate Transparency,'' IETF RFC 6962, Jun. 2013.
+
+\bibitem{haber1991timestamp}
+S.~Haber and W.~S. Stornetta, ``How to time-stamp a digital document,'' \emph{Journal of Cryptology}, vol.~3, no.~2, pp.~99--111, 1991.
+
+\bibitem{andoni2019blockchain}
+M.~Andoni \emph{et al.}, ``Blockchain technology in the energy sector: A systematic review of challenges and opportunities,''
+\emph{Renewable and Sustainable Energy Reviews}, vol.~100, pp.~143--174, 2019.
+
+\bibitem{baird2016hashgraph}
+L.~Baird, ``The Swirlds hashgraph consensus algorithm: Fair, fast, Byzantine fault tolerance,'' Swirlds, Tech. Rep.
+SWIRLDS-TR-2016-01, 2016.
+
+\bibitem{iec62443}
+\emph{Security for Industrial Automation and Control Systems}, IEC 62443 (series).
+
+\bibitem{nist80082}
+K.~Stouffer \emph{et al.}, ``Guide to operational technology (OT) security,'' NIST Special Publication 800-82r3, Sep. 2023.
+
+\bibitem{rfc4303}
+S.~Kent, ``IP Encapsulating Security Payload (ESP),'' IETF RFC 4303, Dec. 2005.
+
+\bibitem{bernstein2012ed25519}
+D.~J. Bernstein, N.~Duif, T.~Lange, P.~Schwabe, and B.-Y. Yang, ``High-speed high-security signatures,'' \emph{Journal of
+Cryptographic Engineering}, vol.~2, no.~2, pp.~77--89, 2012.
+
+\bibitem{rfc8032}
+S.~Josefsson and I.~Liusvaara, ``Edwards-Curve Digital Signature Algorithm (EdDSA),'' IETF RFC 8032, Jan. 2017.
+
+\bibitem{provos1999bcrypt}
+N.~Provos and D.~Mazi\`eres, ``A future-adaptable password scheme,'' in \emph{Proc. USENIX Annual Technical Conference, FREENIX
+Track}, 1999.
+
+\bibitem{mqtt311}
+OASIS, \emph{MQTT Version 3.1.1}, OASIS Standard, Oct. 2014.
+
+\end{thebibliography}
+
+\end{document}

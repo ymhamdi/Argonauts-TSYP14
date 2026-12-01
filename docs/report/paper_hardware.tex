@@ -1,0 +1,512 @@
+% =====================================================================
+%  Hardware paper (IEEE conference format) -- anonymous submission
+%  Compile with pdfLaTeX (Overleaf default). Self-contained: no image files.
+%  Sources: firmware/HARDWARE.md, firmware/config/*.h, docs/uart.md, firmware/stm32/*,
+%  firmware/esp32/node/*, contract/site.example.json (repository main @ fe42f4b).
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathmorphing,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\degC}{\,\textdegree{}C}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+% ---- palette (validated): ours = blue; neutral inks
+\definecolor{ours}{HTML}{257DE0}
+\definecolor{gridc}{HTML}{E7E7E7}
+\definecolor{axisc}{HTML}{C2C2C2}
+\definecolor{inkone}{HTML}{191919}
+\definecolor{inktwo}{HTML}{666666}
+\definecolor{stmc}{RGB}{214,232,252}
+\definecolor{espc}{RGB}{220,242,226}
+\definecolor{hwc}{RGB}{253,228,214}
+\definecolor{hotc}{RGB}{236,70,71}
+\definecolor{coldc}{RGB}{37,125,224}
+
+\tikzset{
+  blk/.style={draw, rounded corners=2pt, align=center, font=\small, inner sep=4pt, fill=#1},
+  blk/.default=white,
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  biarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick},
+  lab/.style={font=\scriptsize, align=center, inner sep=1.5pt},
+}
+\pgfplotsset{
+  chart/.style={
+    scale only axis, axis lines*=left,
+    axis line style={axisc, line width=0.4pt}, every tick/.style={axisc, line width=0.4pt},
+    major tick length=2pt, grid style={gridc, line width=0.3pt},
+    tick label style={font=\scriptsize, text=inktwo}, label style={font=\scriptsize, text=inktwo},
+  },
+}
+
+\begin{document}
+
+\title{Separating Safety from Proof: A Dual-Microcontroller Edge Node for a Verifiable Trigeneration Testbed}
+
+% Anonymous submission: no author names or affiliation, per the challenge rules.
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{\textit{Affiliation withheld for anonymous review}}}
+\hypersetup{pdfauthor={}}
+
+\maketitle
+
+\begin{abstract}
+Edge nodes in verifiable energy systems must do two things that pull in opposite directions: act on the plant safely and on
+time, and produce cryptographically signed data over an unreliable network. We describe the node design of a
+trigeneration testbed, which separates the two. An STM32 microcontroller reads every sensor at 1\,Hz, runs the control modes,
+the interlocks and a latched safety stop, and never needs the network. An ESP32 aggregates 5\,s windows, signs them with
+Ed25519 and publishes them over MQTT with TLS. A 60\degC{} bimetal thermostat cuts the heater in hardware. The two
+microcontrollers exchange CRC-protected, scaled-integer frames over a UART. Setpoints are requests: the STM32 clips them,
+applies its interlocks, and falls back to a local thermostat 60\,s after the last setpoint. The firmware is portable C. It
+passes 553 host checks and a 300{,}000-iteration fuzzer, runs unchanged as virtual boards against the live stack, and builds for
+three Nucleo-64 boards. We report the prototype as built, which has no heating element and uncommissioned probes, and the path
+from testbed to plant.
+\end{abstract}
+
+\begin{IEEEkeywords}
+edge computing, microcontrollers, functional safety, interlocks, UART protocol, Ed25519, trigeneration, hardware-in-the-loop
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+Our benchtop testbed emulates waste-heat exchange between two factories: one site stores waste heat and sends it
+through a shared pipe; the other uses it to drive a chiller~\cite{wu2006cchp}. Every energy figure is signed at the node,
+checked by a gateway and anchored on a public ledger, as described in the companion papers~\cite{comp_main,comp_sec}. This paper
+is about the node itself.
+
+A node has two kinds of work. \emph{Deterministic} work, such as reading a probe or cutting a heater, must happen on time.
+\emph{Non-deterministic} work, such as Wi-Fi association, TLS handshakes and signing, takes a variable time and can stall. If one
+chip did both, a stuck network stack could delay a safety action. Functional-safety practice~\cite{iec61508} and industrial
+security zoning~\cite{iec62443} both argue for keeping protection functions independent of communication.
+
+Our contributions are:
+\begin{enumerate}
+  \item a \textbf{dual-microcontroller node}: an STM32 for sensing, control and safety, an ESP32 for time, networking and
+        signing, and a hardware thermostat that needs no software;
+  \item a \textbf{compact UART protocol} between the two, with CRC, scaled integers, explicit missing-value markers and
+        acknowledged setpoints;
+  \item a \textbf{safety design in which a setpoint is a request}: three control modes, interlocks in every mode, a latched safety
+        stop and a temperature ladder from the optimiser to the bimetal switch;
+  \item \textbf{one portable C code base} that runs on the host for tests, as virtual boards against the live stack, and on the
+        boards, with an honest account of what the prototype does and does not yet measure.
+\end{enumerate}
+
+% =====================================================================
+\section{Related Work}
+
+Trigeneration combines power, heat and cold to raise the useful share of primary energy~\cite{wu2006cchp}; our testbed emulates
+the absorption chiller with a Peltier module, whose behaviour and limits are well documented~\cite{riffat2003}. IEC~61508 frames
+safety functions and their independence~\cite{iec61508}; our bimetal thermostat is a protection layer, not a certified safety
+function. IEC~62443 organises industrial systems into zones and conduits~\cite{iec62443}, which matches our split between a field
+controller and an edge communicator. For frame integrity we use a standard 16-bit CRC, following the guidance on CRC selection for
+short embedded messages~\cite{koopman2004crc}. Signatures use Ed25519~\cite{bernstein2012ed25519,rfc8032}.
+
+% =====================================================================
+\section{Testbed and Nodes}
+
+The rig stands in for two factories and a pipe (Fig.~\ref{fig:rig}). Site~1 stores heat in a four-layer stratified tank and
+pumps hot water through the shared pipe. Site~2 uses that water to drive the chiller emulator and keep a cold tank cold. Each end
+of the pipe has its own meter (flow, supply and return temperatures), so the heat sent and received can be compared. A third,
+simulated site is a digital twin. The heat on each side is
+\begin{equation}
+\dot Q = \frac{\rho f}{60}\,c_p\,(T_{\mathrm{sup}} - T_{\mathrm{ret}}),
+\end{equation}
+with the flow $f$ in L/min, $c_p = 4186$\,J/(kg\,K) and $\rho = 1$\,kg/L. Site~2's ESP32 computes the emulated cold output
+$Q_{\mathrm{cold}} = \mathrm{COP}\cdot Q_{\mathrm{drive}}$ with $\mathrm{COP} = 0.7$; it is labelled \emph{emulated} everywhere.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}
+\draw[dashed, gray, rounded corners] (-0.6,-2.9) rectangle (5.6,2.9);
+\node[font=\small\bfseries, text=gray, anchor=north west] at (-0.5,2.85) {site1 -- heat};
+\draw[dashed, gray, rounded corners] (9.0,-2.9) rectangle (15.6,2.9);
+\node[font=\small\bfseries, text=gray, anchor=north west] at (9.1,2.85) {site2 -- cold};
+\draw[thick, fill=hotc!10] (0,-2.2) rectangle (1.6,1.8);
+\node[font=\scriptsize] at (0.8,2.15) {hot tank};
+\foreach \y/\n in {1.0/T\_top, 0.3/T\_upper, -0.4/T\_lower, -1.05/T\_bot} {
+  \fill[hotc] (1.45,\y) circle (2pt);
+  \node[font=\tiny, anchor=west] at (1.6,\y) {\n};
+}
+\draw[decorate, decoration={zigzag, segment length=4pt, amplitude=2pt}, thick, hotc] (0.2,-1.85) -- (1.2,-1.85);
+\node[font=\tiny] at (0.7,-2.55) {heater (design rig)};
+\draw[thick] (2.9,1.4) circle (0.28); \node[font=\tiny] at (2.9,1.4) {P1};
+\node[font=\tiny] at (2.9,1.95) {pump 1};
+\node[blk=white, text width=1.6cm, font=\scriptsize] (mo) at (4.4,0) {outlet meter\\flow\\$T_{\mathrm{sup}}$, $T_{\mathrm{ret}}$};
+\draw[very thick, hotc] (1.6,1.4) -- (2.62,1.4);
+\draw[very thick, hotc] (3.18,1.4) -- (4.0,1.4) -- (4.0,0.75);
+\draw[very thick, hotc, -{Stealth[length=2.5mm]}] (4.8,0.75) -- (4.8,1.4) -- (10.2,1.4) -- (10.2,0.75);
+\node[font=\scriptsize, text=hotc, fill=white] at (7.3,1.4) {supply leg (hot)};
+\draw[very thick, coldc!70!hotc, -{Stealth[length=2.5mm]}] (10.2,-0.75) -- (10.2,-1.4) -- (4.8,-1.4) -- (4.8,-0.75);
+\draw[very thick, coldc!70!hotc, -{Stealth[length=2.5mm]}] (4.0,-0.75) -- (4.0,-1.4) -- (1.6,-1.4);
+\node[font=\scriptsize, text=coldc!70!hotc, fill=white] at (7.3,-1.4) {return leg};
+\node[font=\small\bfseries] at (7.3,0.1) {shared pipe};
+\node[font=\tiny, text=inktwo] at (7.3,-0.45) {metered at both ends};
+\node[blk=white, text width=1.6cm, font=\scriptsize] (mi) at (10.6,0) {inlet meter\\flow\\$T_{\mathrm{sup}}$ ($=T_{\mathrm{drive}}$), $T_{\mathrm{ret}}$};
+\node[blk=hwc, text width=1.5cm, font=\scriptsize] (ex) at (12.4,0) {drive\\exchanger};
+\draw[thick] (mi.east) -- (ex.west);
+\node[blk=stmc, text width=1.4cm, font=\scriptsize] (pe) at (14.2,1.4) {Peltier\\(relay)};
+\draw[thick, fill=coldc!12] (13.5,-2.3) rectangle (14.9,-0.4);
+\fill[coldc] (14.75,-1.3) circle (2pt);
+\node[font=\tiny, anchor=north] at (14.2,-2.35) {cold tank, $T_{\mathrm{cold}}$};
+\draw[thick, coldc, -{Stealth[length=2mm]}] (pe.south) -- (14.2,-0.4);
+\draw[thick] (12.4,-1.9) circle (0.25); \node[font=\tiny] at (12.4,-1.9) {P2};
+\node[font=\tiny] at (12.4,-2.4) {pump 2};
+\draw[thick] (12.65,-1.9) -- (13.5,-1.9);
+\end{tikzpicture}}
+\caption{The rig (schematic). Hot water leaves the top of the hot tank, crosses the shared pipe through an outlet and an inlet
+meter, drives the chiller emulator's exchanger and returns to the bottom of the tank.}
+\label{fig:rig}
+\end{figure*}
+
+Two configurations exist, and we keep them apart (Table~\ref{tab:configs}). The \emph{design rig} is the simulated reference
+for every energy result. The \emph{prototype} was built for a live demonstration (18--19 November 2026) and runs the same firmware with
+fewer parts.
+
+\begin{table}[t]
+\caption{Design rig and prototype as built}\label{tab:configs}
+\centering\footnotesize
+\begin{tabular}{@{}L{1.55cm}L{2.75cm}L{3.3cm}@{}}
+\toprule
+\textbf{Item} & \textbf{Design rig} & \textbf{Prototype} \\
+\midrule
+Heat source & 300\,W, 12\,V heater + KSD301 & none: 1\,L thermos of hot water; heater duty drives an LED \\
+Hot / cold tank & 2\,L stratified / 1\,L & 1\,L thermos / 0.33\,L can \\
+Chiller emulator & 60\,W Peltier & TEC1-12706, 17\,W, on a relay \\
+Pumps & 12\,V, $\le$2\,L/min, PWM & 12\,V on L298N, PWM 1\,kHz \\
+Pipe meters & flow + 2 temperatures per end & YF-S201 + 2 DS18B20 per end \\
+Boards & STM32 + ESP32 per node & NUCLEO-F401RE + ESP32-DevKitC \\
+Extras & TEG, vibration & leak sensor, LCD, MPU6050 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Node Architecture}
+
+Each physical node has two microcontrollers and one hardware protection (Fig.~\ref{fig:node}).
+
+\textbf{STM32 (control and safety).} A Nucleo-64 board (F401RE at 84\,MHz; F411RE and F446RE also build) reads every sensor
+once per second: DS18B20 probes on one 1-Wire bus, the turbine flowmeter by interrupt, and on node~1 an I$^2$C bus (BME280,
+LCD, optional MPU6050) and a leak sensor. It decides the duty of each actuator, drives the pump (L298N, PWM 1\,kHz), the Peltier
+relay and the heater output, and sends one frame per second to the ESP32. Its loop never blocks, and a 2\,s independent watchdog
+resets it into its safe mode if it hangs.
+
+\textbf{ESP32 (network and proof).} An ESP32-DevKitC (ESP-IDF 5.5.6) holds the node's identity in NVS: key id, source and
+Ed25519 seed. It joins Wi-Fi, sets its clock by SNTP, aggregates windows, signs and publishes them, and forwards setpoints. It
+reads no sensor and makes no control decision.
+
+\textbf{KSD301 (hardware).} A bimetal thermostat in series with the heater's supply opens at 60\degC{} with no software at all
+(design rig; the prototype has no heater).
+
+If the ESP32 crashes or the network drops, the STM32 keeps running the plant and switches to its local thermostat after 60\,s.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.95\textwidth}{!}{%
+\begin{tikzpicture}
+\node[blk=white, text width=3.2cm] (s1) at (0,2.1) {DS18B20 probes\\\scriptsize 1-Wire, PA0};
+\node[blk=white, text width=3.2cm] (s2) at (0,0.75) {YF-S201 flowmeter\\\scriptsize pulses, PB3 (interrupt)};
+\node[blk=white, text width=3.2cm] (s3) at (0,-0.6) {BME280, LCD, MPU6050\\\scriptsize I$^2$C PB8/PB9, node 1};
+\node[blk=white, text width=3.2cm] (s4) at (0,-1.95) {Leak sensor\\\scriptsize ADC PA1, node 1};
+\node[blk=stmc, text width=3.6cm, minimum height=4.6cm] (stm) at (4.9,0.075)
+  {\textbf{STM32}\\\textbf{Nucleo-F401RE}\\[4pt]\footnotesize 1\,Hz loop: read sensors,\\ control modes, interlocks,\\ SAFE stop\\[4pt]\footnotesize watchdog 2\,s};
+\node[blk=espc, text width=3.4cm, minimum height=4.6cm] (esp) at (11.0,0.075)
+  {\textbf{ESP32-DevKitC}\\[4pt]\footnotesize 5\,s window,\\ Ed25519 signing\\[4pt]\footnotesize Wi-Fi, SNTP,\\ MQTT over TLS};
+\node[blk=white, text width=2.4cm] (lap) at (15.4,0.075) {\textbf{Gateway host}\\\footnotesize broker, gateway,\\ planner};
+\node[blk=white, text width=5.2cm, align=left] (act) at (4.9,-3.55)
+  {\textbf{Outputs}\\\footnotesize pump: L298N, PWM 1\,kHz (PB10)\\ node 2: Peltier relay (PA6)\\ node 1: heater output or LED (PA8)};
+\node[blk=hwc, text width=3.4cm] (ksd) at (12.4,-3.55) {\textbf{KSD301, 60\,\textdegree C}\\\footnotesize bimetal switch in the\\ heater's 12\,V line};
+\foreach \s in {s1,s2,s3,s4} \draw[arr] (\s.east) -- (\s.east -| stm.west);
+\draw[arr] ([yshift=8pt]stm.east) -- node[lab, above]{telemetry 1/s} ([yshift=8pt]esp.west);
+\draw[arr] ([yshift=-8pt]esp.west) -- node[lab, below]{setpoints} ([yshift=-8pt]stm.east);
+\node[lab, font=\scriptsize\bfseries] at ($(stm.east)!0.5!(esp.west)+(0,-1.15)$) {UART\\115200 8N1};
+\draw[biarr] (esp.east) -- node[lab, above]{Wi-Fi} (lap.west);
+\draw[arr] (stm.south) -- (act.north);
+\draw[arr, dashed, hotc] (ksd.west) -- node[lab, above, text=hotc]{cuts the heater} node[lab, below, text=hotc]{no software} (act.east);
+\end{tikzpicture}}
+\caption{One physical node. The STM32 owns sensing, control and safety; the ESP32 owns time, networking and the signature; the
+KSD301 cuts the heater in hardware.}
+\label{fig:node}
+\end{figure*}
+
+% =====================================================================
+\section{The Inter-Microcontroller Protocol}
+
+The link is a UART at 115200\,baud, 8N1, both sides at 3.3\,V (STM32 USART1 on PA9/PA10; ESP32 UART2 on GPIO16/17). The STM32
+\emph{pushes} one telemetry frame per second; the ESP32 never polls. The ESP32 sends a setpoint frame for each valid setpoint, and
+the STM32 answers each one with an acknowledgement.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+\tikzset{byte/.style={draw, minimum height=0.8cm, align=center, font=\scriptsize, inner sep=1pt}}
+\node[byte, minimum width=1.15cm, fill=stmc] (a) at (0,0) {SOF\\\texttt{A55A}};
+\node[byte, minimum width=0.7cm, anchor=west] (b) at (a.east) {ver};
+\node[byte, minimum width=0.75cm, anchor=west] (c) at (b.east) {type};
+\node[byte, minimum width=0.7cm, anchor=west] (d) at (c.east) {seq};
+\node[byte, minimum width=0.7cm, anchor=west] (e) at (d.east) {len};
+\node[byte, minimum width=2.4cm, anchor=west, fill=espc] (f) at (e.east) {payload\\$N \le 64$\,B};
+\node[byte, minimum width=1.15cm, anchor=west, fill=hwc] (g) at (f.east) {CRC16};
+\foreach \n/\s in {a/2,b/1,c/1,d/1,e/1,g/2} \node[font=\tiny, text=inktwo, above] at (\n.north) {\s\,B};
+\draw[decorate, decoration={brace, mirror, amplitude=3pt}, inktwo] ([yshift=-2pt]b.south west) -- node[below=3pt, font=\tiny, text=inktwo]{covered by the CRC} ([yshift=-2pt]f.south east);
+\end{tikzpicture}
+\caption{UART frame. A frame with a wrong start, version, length or CRC is dropped and counted; the receiver resynchronises on
+the next start-of-frame.}
+\label{fig:frame}
+\end{figure}
+
+The frame (Fig.~\ref{fig:frame}) carries a version, a type (telemetry node~1 \texttt{0x12}, node~2 \texttt{0x13}, setpoint
+\texttt{0x20}, acknowledgement \texttt{0x21}), a sequence counter per direction (a gap reveals a lost frame) and a payload of at most
+64 bytes. The CRC is CRC-16/CCITT-FALSE (polynomial \texttt{0x1021}, initial value \texttt{0xFFFF}). Values are scaled integers,
+packed explicitly in little-endian order, so the STM32 never formats floating-point numbers (Table~\ref{tab:enc}). A missing reading
+is sent as a reserved marker and becomes \texttt{null} in the signed packet, never 0. Optional sensors keep their field, and a
+\emph{present} bit says whether they are fitted. Node~1's frame is 41 bytes, about 4\,ms on the wire, so the link is under 1\,\% busy.
+
+\begin{table}[t]
+\caption{Value encoding on the UART}\label{tab:enc}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Quantity} & \textbf{Type} & \textbf{Scale} & \textbf{Missing} \\
+\midrule
+temperature (\textdegree C) & int16 & 0.01 & \texttt{0x8000} \\
+power (W) & uint16 & 0.1 & \texttt{0xFFFF} \\
+flow (L/min) & uint16 & 0.001 & \texttt{0xFFFF} \\
+duty (0--1) & uint16 & 0.0001 & \texttt{0xFFFF} \\
+vibration (m/s$^2$) & uint16 & 0.001 & \texttt{0xFFFF} \\
+Boolean & bit of \texttt{flags} & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each acknowledgement echoes the setpoint id, a status (\texttt{0} applied, \texttt{1} clipped, \texttt{2} refused by an interlock or
+the safety stop, \texttt{3} unknown machine) and the duty \emph{actually applied}. Telemetry frames likewise report applied duties,
+never requested ones, so the signed record shows what the plant really did.
+
+% =====================================================================
+\section{Control and Safety on the STM32}
+
+\subsection{The one-second loop}
+Each pass collects the DS18B20 conversions started on the previous pass (non-blocking; up to 750\,ms per 12-bit conversion),
+converts flowmeter pulses to L/min ($f = 60\,n/K$ with $K = 450$ pulses/L from the datasheet), reads node-specific inputs,
+asks the portable control code for each actuator's duty, applies the safety stop, drives the outputs, sends the frame, answers
+setpoints, and kicks the watchdog.
+
+\subsection{Control modes}
+The STM32 runs exactly one of three modes (Fig.~\ref{fig:modes}). At power-on it is in \code{boot_safe}: heater and Peltier off,
+pumps at 0.3. A valid setpoint moves it to \code{remote}. With no valid setpoint for 60\,s it enters \code{local_fallback}, a
+thermostat on the sensors the interlocks already read: heater on at $T_{\mathrm{top}} \le 50$\degC{} and off from 53\degC, Peltier
+at 0.5 from $T_{\mathrm{cold}} \ge 12$\degC{} and off at 10\degC, pumps at 0.6. The setpoint keeper republishes every setpoint every
+10\,s, so six must be lost in a row before a node falls back. A setpoint's time-to-live may shorten the 60\,s timeout, never
+lengthen it.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}
+\node[blk=stmc, text width=2.5cm] (b) at (0,0) {\textbf{boot\_safe}\\\scriptsize heater 0, Peltier 0,\\ pumps 0.3};
+\node[blk=espc, text width=2.5cm] (r) at (4.4,0) {\textbf{remote}\\\scriptsize setpoints, clipped};
+\node[blk=hwc, text width=2.9cm] (f) at (4.4,-2.3) {\textbf{local\_fallback}\\\scriptsize thermostat: heater 50/53\,\textdegree C,\\ Peltier 12/10\,\textdegree C, pumps 0.6};
+\draw[arr] (b.east) -- node[lab, above]{first valid} node[lab, below]{setpoint} (r.west);
+\draw[arr] ([xshift=-6pt]r.south) -- node[lab, left]{60\,s with no} node[lab, left, yshift=-8pt]{setpoint} ([xshift=-6pt]f.north);
+\draw[arr] ([xshift=6pt]f.north) -- node[lab, right]{next valid} node[lab, right, yshift=-8pt]{setpoint} ([xshift=6pt]r.south);
+\draw[arr] (f.west) -| node[lab, pos=0.75, left]{reset,} node[lab, pos=0.75, left, yshift=-8pt]{watchdog} (b.south);
+\node[blk=hotc!12, text width=7.2cm] at (2.2,-4.0) {\textbf{SAFE} (\code{force_off}) overrides any mode: all outputs 0. \emph{Leak}: while wet. \emph{Overheat}: $T_{\mathrm{top}} > 55$\,\textdegree C, latched until reset.};
+\end{tikzpicture}}
+\caption{Control modes of the STM32, with the safety stop on top.}
+\label{fig:modes}
+\end{figure}
+
+\subsection{Interlocks and the safety ladder}
+A setpoint is a request. The STM32 clips every duty to 0--1 and applies, in every mode: heater off while the KSD301 is open,
+from $T_{\mathrm{top}} \ge 59$\degC{} (released at 57\degC) and whenever the $T_{\mathrm{top}}$ probe is missing; Peltier off while
+the drive temperature is below 45\degC{} (released at 46\degC), the cold tank is at or below 5\degC, the inlet flow is under
+1.0\,L/min, or a needed probe is missing. The \emph{SAFE} stop (\code{force_off}) sets every output of node~1 to 0 while the leak
+sensor reads wet, and latches on $T_{\mathrm{top}} > 55$\degC{} until a reset. On the hot side these limits form a ladder
+(Fig.~\ref{fig:ladder}): each layer acts before the next one would have to, and the last is mechanical.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[yscale=0.235]
+\shade[bottom color=coldc!25, top color=hotc!35] (0,42) rectangle (0.45,62);
+\draw[gray] (0,42) rectangle (0.45,62);
+\foreach \t in {45,50,55,60} {
+  \draw[gray] (-0.12,\t) -- (0,\t);
+  \node[font=\tiny, text=gray, anchor=east] at (-0.12,\t) {\t};
+}
+\newcommand{\rung}[3]{\draw[#3, line width=0.8pt] (0.45,#1) -- (1.2,#1); \node[font=\scriptsize, anchor=west, align=left] at (1.25,#1) {#2};}
+\rung{60}{\textbf{KSD301} opens (hardware)}{hotc}
+\rung{58}{\textbf{Clamp}: heater 0 at 59, back at 57}{hotc!80!black}
+\rung{55.6}{\textbf{SAFE}: $T_{\mathrm{top}} > 55$, latched}{hotc!70!black}
+\rung{53.7}{\textbf{MPC ceiling}: plans $\le 54.5$ (hard 55)}{ours}
+\rung{51.5}{\textbf{Local thermostat}: on $\le$50, off 53}{ours!60}
+\rung{45.5}{\textbf{Peltier gate} on $T_{\mathrm{drive}}$: 45/46}{coldc}
+\node[font=\tiny, text=gray, rotate=90] at (-0.75,52) {\textdegree C};
+\end{tikzpicture}
+\caption{Temperature safety ladder (\textdegree C; labels beside their thresholds). Only the Peltier gate acts on the pipe-inlet
+temperature at node~2.}
+\label{fig:ladder}
+\end{figure}
+
+\subsection{Relay time-proportioning}
+The prototype switches the Peltier with a relay, which must not chatter. The firmware turns a duty $d$ into 10\,s windows: the relay
+is on for $10d$\,s at the start of each window, latched when the window starts. On or off times under 1\,s are not done (the window's
+duty rounds to 0 or 1); a duty of 0 from an interlock turns the relay off at once; a higher duty waits for the next window
+(Fig.~\ref{fig:relay}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[xscale=0.25, yscale=0.75]
+\draw[gray, -{Stealth[length=2mm]}] (0,0) -- (31.5,0) node[right, font=\scriptsize] {s};
+\foreach \x in {0,10,20,30} { \draw[gray] (\x,0) -- (\x,-0.12) node[below, font=\scriptsize] {\x}; \draw[gray!40, dashed] (\x,0) -- (\x,1.5); }
+\draw[coldc, line width=1.1pt] (0,0) -- (0,1) -- (3,1) -- (3,0) -- (10,0) -- (10,1) -- (13,1) -- (13,0) -- (20,0) -- (20,1) -- (27,1) -- (27,0) -- (30,0);
+\node[font=\tiny] at (5,1.4) {$d = 0.3$};
+\node[font=\tiny] at (15,1.4) {$d = 0.3$};
+\node[font=\tiny] at (25,1.4) {$d = 0.7$};
+\draw[-{Stealth[length=1.5mm]}, inktwo] (14,-0.75) -- (14,-0.1);
+\node[font=\tiny, text=inktwo] at (14,-1.0) {0.7 requested};
+\end{tikzpicture}
+\caption{Peltier relay windows: a higher duty takes effect at the next 10\,s window.}
+\label{fig:relay}
+\end{figure}
+
+% =====================================================================
+\section{Signing Pipeline on the ESP32}
+
+Every 5\,s on the SNTP clock, the ESP32 turns the last five frames into one signed message per machine. It aggregates each variable
+as the site contract specifies (mean for temperatures, powers and flows; last value for duties; ``any'' for status bits), and node~2
+adds the estimated $Q_{\mathrm{drive}}$, COP and $Q_{\mathrm{cold}}$. It builds the body (device, machine, sequence number,
+timestamp, source, values), signs its exact bytes with Ed25519, and publishes the envelope over MQTT~3.1.1~\cite{mqtt311} with TLS:
+telemetry with QoS~1, and a heartbeat carrying the STM32's mode with QoS~0. The sequence number is shared by all of the device's
+messages and stored in NVS. Three rules keep the record honest: nothing is published before SNTP sets the clock; nothing is
+published if the STM32 has been silent for 3\,s, so the node appears offline rather than stale; and there is no offline buffer, so
+an unpublished window is dropped and its gap stays visible. Setpoints are forwarded only for the node's own actuators, as duties in
+0--1, not past their validity, with a 60\,s time-to-live. The gateway's checks and the proof chain are specified
+in~\cite{comp_sec}.
+
+% =====================================================================
+\section{Implementation and Verification}
+
+\textbf{Builds.} The STM32 board layer uses PlatformIO and STM32duino. It compiles the portable control, application, sensor and
+frame code unchanged and adds only pins and timing. Seven environments build (two nodes on three Nucleo-64 boards, plus a
+``pump held off'' variant for unfilled loops). Node~1 uses 67.9\,kB of flash (13\,\%) and 3.6\,kB of RAM. The ESP32 application is
+about 1.0\,MB in a 1.5\,MB partition and builds with 0 warnings.
+
+\textbf{Host tests.} The firmware's C is compiled on a PC and tested against the specification. The suites reproduce the
+specification's example frames byte for byte (Fig.~\ref{fig:tests}: 553 checks), and a fuzzer feeds 300{,}000 random setpoint
+frames to the decoder. A cross-language check compares the ESP32's windowing with the Python reference on 600 random windows.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[chart, width=4.5cm, height=2.7cm,
+  xbar, bar width=5pt, xmajorgrids, xmin=0, xmax=140, xtick={0,40,80,120},
+  symbolic y coords={board,esp,window,uart,stm,ctl,plat}, ytick={board,esp,window,uart,stm,ctl,plat},
+  yticklabels={Board configuration, ESP32 application, Windowing, Frame codec, STM32 application, Control, Platform logic},
+  enlarge y limits=0.1, xlabel={Checks passing},
+  nodes near coords, nodes near coords style={font=\tiny, text=inkone}, point meta=x]
+\addplot[fill=ours, draw=none] coordinates {(35,board) (56,esp) (61,window) (72,uart) (103,stm) (110,ctl) (116,plat)};
+\end{axis}
+\end{tikzpicture}
+\caption{Host test suites of the firmware on the submitted commit (all pass). Platform logic covers the status LEDs and the relay
+window.}
+\label{fig:tests}
+\end{figure}
+
+\textbf{Software in the loop.} On 18 November the unmodified firmware C ran as virtual boards for both sites against the live
+stack: every packet it signed was accepted, both boards entered the local fallback 60\,s after the setpoint keeper stopped, and the
+heater was cut at 53\degC.
+
+\textbf{Hardware in the loop.} During a live demonstration (19--20 November) node~1's physical STM32 ran the firmware against the stack,
+with the rig model supplying the values of the probes not yet commissioned.
+
+\textbf{Commissioning.} Values that must be measured on the rig are tagged in the board headers: DS18B20 positions (warm one probe
+at a time and copy its ROM id), the flowmeter factor (pump into a measuring jug at two duties), relay polarity, leak threshold and
+the I$^2$C bus voltage (an LCD backpack at 5\,V can exceed the BME280's limit of about 3.6\,V).
+
+% =====================================================================
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{No measured heat yet.} The prototype has no heater and its probe ids are not committed, so a real board reads
+        ``missing'' and holds its actuators at 0. Energy results come from the simulator.
+  \item \textbf{Heater current.} 300\,W at 12\,V is 25\,A, while KSD301 contacts are typically rated about 10\,A; a contactor or a
+        lower-current heater is required before fitting one.
+  \item \textbf{Calibration.} The datasheet flowmeter factor varies by about $\pm$10\,\%, comparable to the 10\,\% settlement
+        tolerance.
+  \item \textbf{Node~2} has not yet been brought up on hardware.
+  \item \textbf{Key storage.} The signing key sits in unencrypted flash; flash encryption and secure boot are planned on a spare
+        board, because the eFuses are irreversible.
+  \item \textbf{Not certified.} The bimetal thermostat is a protection layer, not an IEC~61508 safety function~\cite{iec61508}, and a
+        Peltier module does not reproduce absorption-chiller dynamics~\cite{riffat2003}.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+
+Splitting the node into a safety controller and a signing communicator keeps the plant safe whatever the network does, and lets the
+proof layer be strict without touching the control loop. A small, CRC-protected protocol with explicit missing values and
+applied-duty reporting makes the signed record describe what the plant really did. Because the firmware is one portable C code base,
+the same logic was tested on a PC, run against the live stack as virtual boards and flashed on hardware. In an industrial site, the
+STM32's role maps to a PLC or safety controller with industrial sensor interfaces, and the ESP32's to a hardened signing gateway with
+its key in a secure element; the contract, envelope and proof chain stay the same.
+
+% =====================================================================
+\section*{AI-Use Statement}
+Part of the code and documentation was written with the assistance of Claude Code (Anthropic); every number in this paper
+was checked against the project repository. Acknowledgments are omitted for anonymous review.
+
+\begin{thebibliography}{99}
+
+\bibitem{comp_main}
+Anonymous, ``Smart and provable trigeneration: Signed edge telemetry, ledger-anchored
+settlement and predictive control for inter-factory waste-heat exchange,'' submission to the IEEE TSYP14 IAS Challenge, Dec. 2026.
+
+\bibitem{comp_sec}
+Anonymous, ``Tamper-evident inter-factory energy metering: Signed edge telemetry,
+Merkle anchoring on a public ledger and two-party settlement,'' companion submission to the IEEE TSYP14 IAS Challenge, Dec. 2026.
+
+\bibitem{wu2006cchp}
+D.~W. Wu and R.~Z. Wang, ``Combined cooling, heating and power: A review,'' \emph{Progress in Energy and Combustion Science},
+vol.~32, no.~5--6, pp.~459--495, 2006.
+
+\bibitem{riffat2003}
+S.~B. Riffat and X.~Ma, ``Thermoelectrics: A review of present and potential applications,'' \emph{Applied Thermal Engineering},
+vol.~23, no.~8, pp.~913--935, 2003.
+
+\bibitem{iec61508}
+\emph{Functional Safety of Electrical/Electronic/Programmable Electronic Safety-Related Systems}, IEC 61508 (all parts), 2010.
+
+\bibitem{iec62443}
+\emph{Security for Industrial Automation and Control Systems}, IEC 62443 (series).
+
+\bibitem{koopman2004crc}
+P.~Koopman and T.~Chakravarty, ``Cyclic redundancy code (CRC) polynomial selection for embedded networks,'' in \emph{Proc.
+Int. Conf. Dependable Systems and Networks (DSN)}, 2004, pp.~145--154.
+
+\bibitem{bernstein2012ed25519}
+D.~J. Bernstein, N.~Duif, T.~Lange, P.~Schwabe, and B.-Y. Yang, ``High-speed high-security signatures,'' \emph{Journal of
+Cryptographic Engineering}, vol.~2, no.~2, pp.~77--89, 2012.
+
+\bibitem{rfc8032}
+S.~Josefsson and I.~Liusvaara, ``Edwards-Curve Digital Signature Algorithm (EdDSA),'' IETF RFC 8032, Jan. 2017.
+
+\bibitem{mqtt311}
+OASIS, \emph{MQTT Version 3.1.1}, OASIS Standard, Oct. 2014.
+
+\end{thebibliography}
+
+\end{document}
