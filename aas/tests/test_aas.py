@@ -1,5 +1,5 @@
 """Contrat v4 -> AAS -> OPC UA, alimente par de VRAIS messages de la gateway (docs/dashboard-api.md).
-Tests by Ons Sassi (nouvelle-version), moved to aas/ and extended for contract v4."""
+Tests by the AAS lead (nouvelle-version), moved to aas/ and extended for contract v4."""
 import asyncio
 import copy
 import json

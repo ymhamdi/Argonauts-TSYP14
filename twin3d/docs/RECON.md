@@ -16,7 +16,7 @@ copied into twin3d: each line is a module it **imports**.*
 | Proof | `argosec` (envelope, records, Merkle), `argogw` gateway (its tests run it with `FakeAnchor` / `FakeGraph` and ephemeral keys), `security/verify.py` (UNTOUCHED / TAMPERED) | in-process: real verification, records and roots, labelled "local, not anchored"; Hedera only in live mode |
 | Dashboard | `docs/dashboard-api.md` (`/ws`: `hello`, `state`, `pts`), `dashboard/web/style.css` tokens, `dashboard/web/fonts` (Barlow 400/500/600, OFL), `dashboard/web/store.js` (`soc`, `heatColor`) | palette (light and dark): heat `#e8590c`, cold `#1971c2`, ai `#0b7285`, proof `#6741d9`, ok `#2b8a3e`, caution `#c26a00`, warning `#c92a2a`, sim `#8e7cc3`; SOC indicatif (hot: mean of 4 layers, 40 → 55 °C; cold: T_cold 18 → 5 °C); parity tests can run `store.js` with node (v24 here) |
 | Demos | `scripts/demo.py` | control knobs `overclaim`, `twin_offset`, `cut`, `stop`; `tamper` = replayed, altered, forged packets; `drift` = twin bias under 2 °C; `badconfig` = config check |
-| Hardware | `docs/handover/04_hardware.md`, contract params | only volumes are given: hot tank 2 L (datasheet), cold tank 1 L (design); every other dimension will be **approx.** |
+| Hardware | the hardware design notes, contract params | only volumes are given: hot tank 2 L (datasheet), cold tank 1 L (design); every other dimension will be **approx.** |
 
 ## Findings that change the brief (decisions for CHECKPOINT 1)
 
@@ -31,7 +31,7 @@ copied into twin3d: each line is a module it **imports**.*
 3. **Water colour along a pipe leg:** `Rig.loop` returns the leg ends only. Intermediate points come from
    the same function with the leg's `UA_leg` scaled to the fraction travelled (`dataclasses.replace`), with
    a test that the full fraction equals `T_s2` exactly. No change to `rig_model`.
-4. **`fouling`:** `edge_ai/health.py` is not on `main` (branch `mhamdi/edge-ai`): the scenario shows the
+4. **`fouling`:** `edge_ai/health.py` is not on `main` (the edge-AI branch): the scenario shows the
    Stage 2 `UA_drive` estimate following the injected drop and says the alert is pending a merge.
 5. **Zero-physics test:** `harness.run` returns totals, not per-window state. The in-process source will
    use the same building blocks in the same order (`PlantSim`, `KeeperEmulation`, `Planner`), and the

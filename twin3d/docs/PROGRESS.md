@@ -2,7 +2,7 @@
 
 ## M0: recon + engine decision (18 Nov 2026)
 
-**Base:** `main` @ `6ea14bc`, branch `mhamdi/twin3d`, worktree `..\argonauts-twin3d`.
+**Base:** `main` @ `6ea14bc`, the twin3d branch, worktree `..\argonauts-twin3d`.
 
 **Read:** every §1 source of the brief. Summary in `RECON.md`; the five findings that change the brief are at its end.
 

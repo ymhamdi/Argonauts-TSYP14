@@ -69,7 +69,7 @@ class Bands:
 
 def t_max_mpc_of(spec: RigSpec, cfg: Mapping[str, Any]) -> float:
     """The planner's hard hot-tank ceiling: the contract's control.T_max_mpc (v4: 55 degC).
-    No fallback: a contract without it is refused (Mayssam, 2026-11-16)."""
+    No fallback: a contract without it is refused (gateway/security lead, 2026-11-16)."""
     if spec.T_max_mpc is None:
         raise ValueError("contract: control.T_max_mpc missing (the MPC's hard hot-tank ceiling, contract v4)")
     return float(spec.T_max_mpc)

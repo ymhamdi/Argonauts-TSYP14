@@ -24,7 +24,7 @@ def test_valid_site_is_hashed_anchored_and_written(settings, capsys):
     h = site_hash(load_site(VALID))
     assert rc == 0 and "VALID" in out and h in out and "topic 0.0.4242" in out
     assert json.loads(anchor.messages[0]) == {"v": 1, "type": "config", "kind": "site",
-                                              "deployment": "argonauts-makeathon", "sha256": h}
+                                              "deployment": "argonauts-demo", "sha256": h}
     assert graph.configs[h]["hedera_tx"] and graph.sites == 1
 
 

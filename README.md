@@ -6,7 +6,7 @@
 
 A three-node rig turns waste heat into stored cold. An MPC decides when to heat and when to chill. Every energy figure is signed at the board, settled between two meters and anchored on a public ledger.
 
-**ARGONAUTS · INSAT · IEEE IAS INSAT SBC — MAKEATHON AFRICA 2026 · IEEE TSYP14 IAS Challenge**
+**ARGONAUTS — IEEE TSYP14 IAS Challenge**
 
 [Quick start](#quick-start) · [Try it in 5 minutes](#try-it-in-5-minutes) · [Labelled honestly](#labelled-honestly) · [Documentation](#documentation) · [Credits and AI use](#credits-and-ai-use)
 
@@ -18,7 +18,7 @@ A three-node rig turns waste heat into stored cold. An MPC decides when to heat 
 
 **3** nodes (2 measured + 1 twin) · **17** machines · a signed packet every **5 s** · **3,103** Merkle roots on Hedera · **−21 %** electricity vs a fixed plan¹ · **410** tests passing
 
-<sub>¹ 24 h simulated, placeholder tariff (not STEG). Every number on this page has a source in <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Screenshots: the simulated rig, 17–18 Nov 2026 (<a href="#labelled-honestly">what that means</a>).</sub>
+<sub>¹ 24 h simulated, placeholder tariff (not STEG). Every number on this page was checked against a file or a run in this repository. Screenshots: the simulated rig, 17–18 Nov 2026 (<a href="#labelled-honestly">what that means</a>).</sub>
 
 </div>
 
@@ -204,7 +204,7 @@ Only the gateway (and the bring-up tool) reads the raw `*.telemetry`. NATS users
 Windows 11, PowerShell, Python 3.12. Every line below ran on 18 Nov 2026 on a fresh clone of `main`.
 
 ```powershell
-git clone https://github.com/ymhamdi/smart-provable-trigeneration_IASCHALLENGE_TSYP14.git argonauts
+git clone <repository-url> argonauts
 cd argonauts
 uv venv .venv --python 3.12
 $env:UV_LINK_MODE = "copy"                  # needed on our laptop: uv could not hard-link
@@ -264,36 +264,19 @@ Each step prints PASS / FAIL lines. **Not re-run for this README.** The last ful
 
 ---
 
-## Team
-
-ARGONAUTS, INSAT · IEEE IAS INSAT SBC. Roles as written in [`docs/handover/01_trigeneration.md`](docs/handover/01_trigeneration.md) §B3 ("latest split, confirm at the next sync"):
-
-| Area | Owner |
-|---|---|
-| Trigeneration and energy | Ons Sassi (with Youssef El Mhamdi on hydraulic design) |
-| AI and edge AI | Mohamed Amin Haffouz |
-| Dashboard | Youssef Atig |
-| Hardware | Mohamed Amin Haffouz + Youssef El Mhamdi |
-| Security, networks, cloud, blockchain | Mayssam Hergli |
-
-The same handover notes that the Makeathon roster lists four members: Youssef El Mhamdi, Mayssam Hergli, Mohamed Amin Haffouz and Ons Sassi. The 157 commits on `main` (29 Nov) are by Mayssam Hergli, Youssef El Mhamdi and Mohamed Amin Haffouz. `aas/` is Ons Sassi's code, integrated by Mayssam ([`aas/README.md`](aas/README.md)).
-
----
-
 ## Credits and AI use
 
-- **Dashboard look:** the CASSANDRA dashboard (palette, layout rules, components), by the CASSANDRA team ([`dashboard/README.md`](dashboard/README.md)).
 - **Vendored:** [uPlot](https://github.com/leeoniya/uPlot) 1.6.32 (MIT) and the [Barlow](https://fonts.google.com/specimen/Barlow) font (SIL OFL 1.1). Checksums in [`dashboard/web/vendor/README.md`](dashboard/web/vendor/README.md).
 - **Python:** PyNaCl, jsonschema, nats-py, neo4j, hiero-sdk-python, httpx, NumPy, SciPy, CVXPY (with HiGHS and OSQP), bcrypt, asyncua, basyx-python-sdk, cryptography, requests, pytest.
 - **Firmware:** ESP-IDF v5.5.6, libsodium.
 - **Servers and ledger:** NATS Server 2.14.3, Neo4j 5.26, and Hedera testnet with its mirror node and HashScan.
-- **AI use:** the team wrote code and docs with **Claude Code** (Anthropic): 94 of the 138 commits on `main` carry a `Co-authored-by: Claude` trailer. This README was drafted with it too. Every number on this page was checked against a file or a run, listed in [`docs/readme-facts.md`](docs/readme-facts.md). Every image is a capture of this project's own dashboard, or a diagram drawn for this page.
+- **AI use:** the team wrote code and docs with **Claude Code** (Anthropic): 94 of the 138 commits on `main` carry a `Co-authored-by: Claude` trailer. This README was drafted with it too. Every number on this page was checked against a file or a run. Every image is a capture of this project's own dashboard, or a diagram drawn for this page.
 
 ---
 
 ## Documentation
 
-**Start here: [`docs/handoff.md`](docs/handoff.md)**: what each person does next, and how to run the demo.
+**Start here: [`docs/run.md`](docs/run.md)**: how to run the stack and the demo.
 
 | Doc | What |
 |---|---|
@@ -306,9 +289,8 @@ The same handover notes that the Makeathon roster lists four members: Youssef El
 | [`docs/uart.md`](docs/uart.md) · [`firmware/README.md`](firmware/README.md) | STM32 ↔ ESP32 frames, modes, interlocks · firmware status |
 | [`docs/aas-feed.md`](docs/aas-feed.md) · [`aas/README.md`](aas/README.md) | The verified feed for AAS / OPC UA · the adapter |
 | [`docs/hedera.md`](docs/hedera.md) | Proof topic and anchoring |
-| [`edge_ai/README.md`](edge_ai/README.md), [`docs/edge-ai/`](docs/edge-ai/) | The planner and its notes |
+| [`edge_ai/README.md`](edge_ai/README.md) | The planner |
 | [`docs/runs/`](docs/runs/) | Dated runs: commands, logs, screenshots |
-| [`docs/readme-facts.md`](docs/readme-facts.md) | The source of every number on this page |
 
 ---
 
@@ -326,7 +308,7 @@ The same handover notes that the Makeathon roster lists four members: Youssef El
 ├── firmware/      # common/ (frames), stm32/node, esp32/ (node, signing), config/, tests/ (host, SIL), tools/
 ├── infra/         # NATS 2.14.3 + Neo4j 5.26 (docker-compose), nats.conf, gen-certs.sh, gen_auth.py, .env.example
 ├── scripts/       # demo.py, demo_planner.py (stand-in planner), watch_devices.py, venue_wifi.py, resilience.py
-├── docs/          # overview.md, run.md, demo-checklist.md, models.md, uart.md, hedera.md, handover/, runs/ …
+├── docs/          # overview.md, run.md, demo-checklist.md, models.md, uart.md, hedera.md, runs/ …
 ├── assets/readme/ # the images on this page
 └── LICENSE        # MIT
 ```

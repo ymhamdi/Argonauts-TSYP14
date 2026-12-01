@@ -1,6 +1,6 @@
 """Track 1 validation: "PlantSim in-process".
 
-Drives Mayssam's simulator (``PlantSim`` from security/tools/sim_nodes.py, imported
+Drives the stack's simulator (``PlantSim`` from security/tools/sim_nodes.py, imported
 unmodified from the stack) with either the fixed demo plan (what scripts/demo_planner.py
 sends) or the MPC planner, from the same start state, seed, ambient and time step.
 
@@ -42,9 +42,9 @@ from .tariff import Tariff
 
 TRACK = "PlantSim in-process"
 WINDOW_S = 5
-# the stack the simulator files are compared with: contract v4 lives on mayssam/integration
-# (main still has v3 until the integration PR); override with ARGONAUTS_STACK_REF
-STACK_REF = os.environ.get("ARGONAUTS_STACK_REF", "origin/mayssam/integration")
+# the stack the simulator files are compared with: contract v4 is on main (since the
+# prototype-rig merge); override with ARGONAUTS_STACK_REF
+STACK_REF = os.environ.get("ARGONAUTS_STACK_REF", "origin/main")
 SIM_FILES = ("security/tools/sim_nodes.py", "security/tools/rig_model.py")
 
 

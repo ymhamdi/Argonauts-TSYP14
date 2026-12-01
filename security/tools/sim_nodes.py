@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dev mode: the 3 Makeathon nodes, simulated, so everything works without hardware.
+"""Dev mode: the 3 demonstrator nodes, simulated, so everything works without hardware.
 
     ARGONAUTS_DEV=1 python security/tools/sim_nodes.py                 # every 5 s, forever
     ARGONAUTS_DEV=1 python security/tools/sim_nodes.py --overclaim 30  # site1 over-claims its pipe meter

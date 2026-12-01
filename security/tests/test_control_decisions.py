@@ -1,4 +1,4 @@
-"""Decided in docs/uart.md section 7 (Mayssam, 2026-11-15; Haffouz to confirm on hardware):
+"""Decided in docs/uart.md section 7 (gateway/security lead, 2026-11-15; AI/forecasting lead to confirm on hardware):
 Q_cold computed by node 2's ESP32 from meter_in_2, the 5 s window aggregation per
 variable, the setpoint keep-alive / timeout and the boot_safe duties, the control mode."""
 import pytest

@@ -35,8 +35,8 @@ refuses to generate permissions from an invalid site file.
 | `esp32-03` (twin) | MQTT only | `argonauts.site3.{twin_*,meter_in_3}.{telemetry,heartbeat}` | `argonauts.site3.{…}.setpoint` |
 | `gateway` | NATS | per site: `*.verified` (only the gateway), `*.record`, `*.status`, `proof.status`, `security.reject`, `alert`, `settlement` (site1/2) / `settlement_sim` (site3) | per site: `*.telemetry`, `*.heartbeat` |
 | `controller` (setpoint keeper) | NATS | per site: `*.setpoint` (+ replies) | per site: `*.setpoint_request` |
-| `aas` (Ons's AAS / OPC UA adapter) | NATS | **nothing** | per site: `*.verified`, `*.record`, `proof.status`, settlements |
-| `planner` (Haffouz's MPC) | NATS | only `setpoint_request` of the 4 real actuators | per site: verified, heartbeat, record, status, setpoint, proof, settlements, alert; `_INBOX.>` |
+| `aas` (AAS / OPC UA adapter) | NATS | **nothing** | per site: `*.verified`, `*.record`, `proof.status`, settlements |
+| `planner` (the MPC) | NATS | only `setpoint_request` of the 4 real actuators | per site: verified, heartbeat, record, status, setpoint, proof, settlements, alert; `_INBOX.>` |
 | `dashboard` | NATS, WebSocket | **deny `>`** | `argonauts.>`, **deny** `argonauts.*.*.telemetry` (raw packets: it reads `*.verified`) |
 | `devwatch` (watch_devices.py, demo checks) | NATS | **deny `>`** | per site: raw `*.telemetry`, `*.heartbeat`, `*.verified`, `*.status`, `security.reject` |
 

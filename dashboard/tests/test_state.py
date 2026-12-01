@@ -389,7 +389,7 @@ def test_sim24_panel_reads_the_edge_ai_summary_and_says_it_is_a_simulation():
     s = read_sim24(ROOT / SIM24)
     assert s["kind"] == "simulation" and s["hours"] == 24.0
     assert s["heat_wh"] == {"fixed": 5183.9, "mpc": 3999.3}  # the saving is heat input (heater_1)
-    assert s["heat_saving_pct"] == 22.9                      # NEXT_STEPS decision 5: "23 % less heat input"
+    assert s["heat_saving_pct"] == 22.9                      # wording decision: "23 % less heat input"
     assert s["bought_wh"] == {"fixed": 460.8, "mpc": 463.5}  # Peltier + pumps: what the rig buys
     assert s["bought_change_pct"] == 0.6                     # "purchased electricity was unchanged"
     assert "cost" not in s and "saving_pct" not in s         # no price: the tariff is a placeholder

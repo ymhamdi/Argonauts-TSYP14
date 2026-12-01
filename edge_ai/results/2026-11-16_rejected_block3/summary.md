@@ -1,6 +1,6 @@
 # REJECTED run (move-blocking 3): fixed plan vs MPC, PlantSim in-process
 
-- Track: **PlantSim in-process**. Simulator: `PlantSim` from `origin/mayssam/multi-node` @ `b795ab6`, files identical to the stack: **True**. Branch head `478ca11`.
+- Track: **PlantSim in-process**. Simulator: `PlantSim` from `origin/<multi-node branch>` @ `b795ab6`, files identical to the stack: **True**. Branch head `478ca11`.
 - Keeper: EMULATED outside PlantSim (edge_ai.harness.KeeperEmulation).
 - 24 h simulated from 2026-11-16T00:00:00Z (t0 = 1794787200), seed 7, 1 s physics, 5 s windows, decisions (MPC and fixed plan alike) every 300 s of simulated time (contract control.decision_period_s).
 - Tariff: **PLACEHOLDER - not a STEG tariff**. Flat reference: FLAT reference tariff (1 per kWh) - shows how much of a saving comes only from the tariff's shape.

@@ -44,5 +44,5 @@ Live test, as the `planner` user, with a payload labelled TEST:
 - **`site1`:** refused by NATS (`permissions violation for publish to "argonauts.site1.alert"`).
 
 The real alert needs about 7 h of data for its baseline, and the planner on `main` does not have
-`--publish-alerts` yet (it is on `mhamdi/edge-ai`). `demo.py` passes the flag as soon as the
+`--publish-alerts` yet (it is on the edge-AI branch). `demo.py` passes the flag as soon as the
 planner has it.

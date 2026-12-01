@@ -1,7 +1,7 @@
 # aas/: contract → Asset Administration Shell → read-only OPC UA
 
-**Author: Ons Sassi** (branch `nouvelle-version`, `argonauts_aas_v3/`, commit `d845e05`).
-Integrated here as one package on contract **v4** by Mayssam: same design and code, minus
+**Author: the AAS lead** (branch `nouvelle-version`, `argonauts_aas_v3/`, commit `d845e05`).
+Integrated here as one package on contract **v4** by the gateway/security lead: same design and code, minus
 the v1 tooling, plus the v4 fields (details at the end).
 
 Data path: **ESP32 → NATS → gateway (signature, binding, values, clock, replay) →

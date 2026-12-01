@@ -1,6 +1,6 @@
 # ARGONAUTS node firmware (STM32 + ESP32)
 
-Owner: Youssef El Mhamdi (branch `youssef/firmware`). Specification, not to be contradicted:
+Owner: the firmware lead (the firmware branch). Specification, not to be contradicted:
 `docs/uart.md` (contract v4: telemetry frames `0x12` / `0x13`), `docs/variables.md`,
 `contract/site.example.json`, `contract/README.md` §4 (signed envelope). Reference behaviour:
 the simulated boards `security/tools/sim_nodes.py` and `security/tools/rig_model.py` (`Stm32`).
@@ -21,7 +21,7 @@ sensors ─► STM32 (1 Hz read, interlocks, PWM) ─UART 115200─► ESP32 (5 
 | STM32 application core: measurements → control step → telemetry frame (applied duties, missing markers, `present` bits, estimated `P_peltier`); setpoint frames → acks; one STM32 → ESP32 seq counter | `stm32/node/app/node_app.c` | **Done, host-tested**: reproduces the 4 telemetry frames and the ack of `docs/uart.md` byte for byte from the doc's sensor values |
 | STM32 sensor arithmetic: DS18B20 CRC-8 / scratchpad decoding (rejects bad CRC, an absent device, a bus held low, the 85.0 °C power-on value), YF-S201 pulses → L/min (K-factor from the config), INA226 calibration / power / bus voltage, KSD301 GPIO debounce | `stm32/node/app/sensors.c` | **Done, host-tested** |
 | ESP32 decisions: kid → site / machines / actuators; the keeper's setpoint JSON → validated → frame `0x20` (ttl_s 60); publish gate (nothing before SNTP, nothing 3 s after the last valid frame); topics | `esp32/node/main/node_logic.c` | **Done, host-tested**: the doc's setpoint frame from the keeper's JSON byte for byte, 18 invalid setpoints refused |
-| ESP32 signing component | `esp32/sign_packet/` (Mayssam, used unchanged) | Host-tested by Mayssam. **`esp32/sign_check/`**: the first ESP-IDF build (**OK, ESP-IDF v5.5.6, 0 warnings**) and the vectors on a real board (**pending: needs an ESP32 on USB**) |
+| ESP32 signing component | `esp32/sign_packet/` (trust layer, used unchanged) | Host-tested by the gateway/security lead. **`esp32/sign_check/`**: the first ESP-IDF build (**OK, ESP-IDF v5.5.6, 0 warnings**) and the vectors on a real board (**pending: needs an ESP32 on USB**) |
 | STM32 board code (HAL: 1-Wire bit timing, I2C, timer capture, GPIO, PWM, IWDG, USART1 DMA) | `stm32/node/` | To do: **needs the hardware answers** (board, pins, ROM IDs, K-factor, shunt) |
 | ESP32 node application (ESP-IDF glue: WiFi STA with reconnect, SNTP, MQTT over TLS with the CA from NVS, UART2 driver into the decoder, 5 s window on the wall clock, sign + publish telemetry QoS 1 and heartbeats, setpoint subscription → frame `0x20`, NVS settings) | `esp32/node/` | **Builds** (ESP-IDF v5.5.6, target `esp32`, 0 warnings, 1.01 MB in the 1.5 MB factory partition). **Not yet run on a board** (needs an ESP32 and a USB-serial adapter) |
 | Bring-up stand-in for the STM32: the stack's simulator sends real v4 frames to the ESP32 over a USB-serial adapter and answers its setpoints | `tools/fake_stm32.py` | **Done, host-tested** (`check_fake_stm32.py`) |
@@ -97,7 +97,7 @@ provisioned into the ESP32's NVS with `python security/keytool.py nvs <kid>`
 (namespace `net`, `esp32/node/tools/make_net_nvs_csv.py`, output in the gitignored
 `security/keys/`), never compiled in.
 
-## Hardware: still to confirm (Youssef / Haffouz)
+## Hardware: still to confirm (firmware and AI/forecasting leads)
 
 STM32 board and toolchain; pin map per node (DS18B20 buses, INA226 I2C bus and address, flowmeter
 input, KSD301 GPIO and polarity, PWM pins and frequency); DS18B20 ROM ID per position; YF-S201

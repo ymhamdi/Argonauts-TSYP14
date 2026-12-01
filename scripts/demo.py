@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""ARGONAUTS Makeathon demo runner: one command per demo, each ends with PASS/FAIL lines.
+"""ARGONAUTS demo runner: one command per demo, each ends with PASS/FAIL lines.
 
     python scripts/demo.py start        # NATS + Neo4j (Docker in WSL) + gateway (dev mode: 1-min periods)
                                         #   + setpoint keeper + stand-in planner (demo plan) + OPC UA server (aas/)
     python scripts/demo.py sim          # the 3 simulated nodes -> first anchored batch + HashScan link
     python scripts/demo.py aas          # contract check, demo 5 (75 degC chiller rejected), AAS JSON built
-    python scripts/demo.py opcua        # what Ons's OPC UA server shows: live v4 values, proofs, settlements
+    python scripts/demo.py opcua        # what the OPC UA server shows: live v4 values, proofs, settlements
     python scripts/demo.py tamper       # forged / altered / replayed packets rejected; edited DB row detected
     python scripts/demo.py overclaim    # site1 over-claims the pipe heat -> settlement MISMATCH, flagged
     python scripts/demo.py netcut       # node 2 off the network 75 s: offline, STM32 local_fallback,
@@ -24,7 +24,7 @@
 
 Options: start --native-nats (NATS as a Windows process: needed for real ESP32s on the
 WiFi unless WSL mirrored networking is on, see docs/run.md); start --planner
-standin|edge_ai|none (stand-in fixed plan, Mhamdi's MPC in edge_ai/, or none: an external
+standin|edge_ai|none (stand-in fixed plan, the MPC in edge_ai/, or none: an external
 planner sends the setpoint requests; --forecaster persistence|gru overrides
 edge_ai/settings/planner.json); start/sim --real site1,site2 (those sites are real boards:
 not simulated; sim refuses to simulate a site whose kid is already sending); start
@@ -217,7 +217,7 @@ def cmd_start(a, R: L.Results) -> None:
 
 
 def _start_opcua(R: L.Results) -> None:
-    """Ons's read-only OPC UA server (aas/), on the verified feed as NATS user aas."""
+    """The read-only OPC UA server (aas/), on the verified feed as NATS user aas."""
     if L.pid_of("opcua"):
         R.check(True, "OPC UA server already running", f"pid {L.pid_of('opcua')}")
         return
@@ -228,7 +228,7 @@ def _start_opcua(R: L.Results) -> None:
                       "--nats-ca", str(ca if ca.is_absolute() else L.ROOT / ca),
                       "--nats-env-file", str(L.ROOT / "infra" / ".env")], DEV_ENV)   # a path: never the password
     ok = L.wait_log("opcua", "abonne a", 40, since)
-    R.check(ok, "OPC UA server (Ons's aas/, user aas, verified feed only)",
+    R.check(ok, "OPC UA server (aas/, user aas, verified feed only)",
             "opc.tcp://<laptop>:4840/argonauts, log gateway/data/demo/opcua.log" if ok
             else " | ".join(L.log_tail("opcua", 4)))
 
@@ -254,9 +254,9 @@ def cmd_dashboard(a, R: L.Results) -> None:
 
 
 def _edge_ai_root() -> Path | None:
-    """Checkout that holds Mhamdi's planner (branch mhamdi/edge-ai, edge_ai/edge_ai/planner.py):
+    """Checkout that holds the edge_ai planner (edge_ai/edge_ai/planner.py):
     EDGE_AI_DIR (the checkout or its edge_ai/ folder), this checkout once merged, or any git
-    worktree of this repo (git worktree add --detach ../argonauts-edge-ai origin/mhamdi/edge-ai)."""
+    worktree of this repo (git worktree add --detach ../argonauts-edge-ai origin/<edge-ai branch>)."""
     cands = [Path(x) for x in (os.environ.get("EDGE_AI_DIR"), L.ENV.get("EDGE_AI_DIR")) if x] + [L.ROOT]
     wt = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=L.ROOT, capture_output=True, text=True)
     cands += [Path(line[9:]) for line in wt.stdout.splitlines() if line.startswith("worktree ")]
@@ -301,12 +301,12 @@ def _kid_sending(kid: str, within_s: float = 15.0) -> bool:
 
 
 def _start_edge_ai(R: L.Results, forecaster: str | None = None) -> None:
-    """Mhamdi's planner instead of the stand-in: same NATS user (planner), same pid/log name
+    """The edge_ai planner instead of the stand-in: same NATS user (planner), same pid/log name
     (stop/status handle it), pointed at THIS checkout's contract, infra/.env and CA."""
     root = _edge_ai_root()
     if root is None:
         R.check(False, "edge_ai planner", "not found: git worktree add --detach ..\\argonauts-edge-ai "
-                "origin/mhamdi/edge-ai (or set EDGE_AI_DIR), then pip install -e <it>\\edge_ai")
+                "origin/<edge-ai branch> (or set EDGE_AI_DIR), then pip install -e <it>\\edge_ai")
         return
     own = root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     py = str(own) if root != L.ROOT and own.exists() else PY
@@ -323,7 +323,7 @@ def _start_edge_ai(R: L.Results, forecaster: str | None = None) -> None:
            "ARGONAUTS_ENV_FILE": str(L.ROOT / "infra" / ".env"),       # a path: the password is never copied
            "NATS_CA": str(ca if ca.is_absolute() else L.ROOT / ca)}
     # its health alerts (descaling) go on argonauts.<site>.alert when this planner has the option
-    # (edge_ai/health.py, Mhamdi's branch) and auth.conf allows it (infra/gen_auth.py: chiller sites)
+    # (edge_ai/health.py, the edge-AI branch) and auth.conf allows it (infra/gen_auth.py: chiller sites)
     alerts = "--publish-alerts" in (cwd / "edge_ai" / "planner.py").read_text(encoding="utf-8", errors="replace")
     since = L.log_size("planner")
     L.spawn("planner", [py, "-m", "edge_ai.planner", *(["--forecaster", forecaster] if forecaster else []),
@@ -331,7 +331,7 @@ def _start_edge_ai(R: L.Results, forecaster: str | None = None) -> None:
     (L.STATE / "planner.kind").write_text("edge_ai", encoding="utf-8")
     if not L.pid_of("sim"):         # no telemetry yet: it decides 30 s after the boards come up (demo.py sim)
         ok = L.wait_log("planner", "as planner", 30, since) and bool(L.pid_of("planner"))
-        R.check(ok, f"edge_ai planner (Mhamdi's MPC, {root.name}) connected as planner",
+        R.check(ok, f"edge_ai planner (MPC, {root.name}) connected as planner",
                 "first plan 30 s after telemetry starts, then every 5 min; log gateway/data/demo/planner.log" if ok
                 else " | ".join(L.log_tail("planner", 4)))
         return
@@ -347,7 +347,7 @@ def _start_edge_ai(R: L.Results, forecaster: str | None = None) -> None:
             ok = True
             break
         time.sleep(1)
-    R.check(ok, f"edge_ai planner (Mhamdi's MPC, {root.name}): first plan accepted by the keeper",
+    R.check(ok, f"edge_ai planner (MPC, {root.name}): first plan accepted by the keeper",
             f"pid {L.pid_of('planner')}, decides every 5 min, log gateway/data/demo/planner.log" if ok
             else " | ".join(L.log_tail("planner", 4)))
 
@@ -938,7 +938,7 @@ def cmd_badconfig(a, R: L.Results) -> None:
 
 # ============================================================================= status
 def cmd_aas(a, R: L.Results) -> None:
-    """Ons's AAS on the running contract: the gateway's check, demo 5, the AAS JSON."""
+    """The AAS on the running contract: the gateway's check, demo 5, the AAS JSON."""
     for args, what in ((["validate"], "contract check (argosec.siteconfig) + hash"),
                        (["demo5"], "demo 5: valid contract ACCEPTED, 75 degC chiller REJECTED with the reason"),
                        (["build"], "AAS built (7 Types, 17 Instances): gateway/data/aas/aas.json")):
@@ -1091,13 +1091,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--native-nats", action="store_true", help="NATS as a Windows process (real ESP32s on the WiFi)")
     p.add_argument("--no-planner", action="store_true", help="same as --planner none")
     p.add_argument("--planner", choices=("standin", "stand-in", "edge_ai", "none"), default="standin",
-                   help="standin: fixed demo plan (scripts/demo_planner.py); edge_ai: Mhamdi's MPC (edge_ai/); "
+                   help="standin: fixed demo plan (scripts/demo_planner.py); edge_ai: the MPC (edge_ai/); "
                         "none: an external planner sends setpoint_request (NATS user planner)")
     p.add_argument("--forecaster", choices=("persistence", "gru"), default=None,
                    help="edge_ai Stage 3 (default: edge_ai/settings/planner.json \"forecaster\")")
     p.add_argument("--real", metavar="SITES", default=None,
                    help="comma list of sites whose real boards send (e.g. site1,site2): never simulated")
-    p.add_argument("--no-opcua", action="store_true", help="do not start Ons's OPC UA server")
+    p.add_argument("--no-opcua", action="store_true", help="do not start the OPC UA server")
     p.add_argument("--no-dashboard", action="store_true", help="do not start the web dashboard")
     p = sp.add_parser("sim")
     p.add_argument("--nodes", help="comma list of sites (default site1,site2,site3)")

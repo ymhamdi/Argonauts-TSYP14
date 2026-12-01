@@ -266,7 +266,7 @@ def test_instance_type_and_variant(dep):
 
 
 def test_parameter_presence_and_plausibility(dep):
-    """Ons's step-5 physical checks, now driven by the type templates."""
+    """The AAS lead's step-5 physical checks, now driven by the type templates."""
     tank = machine(dep, "tank_hot_1")["params"]
     del tank["UA_loss"]
     tank["volume_m3"]["value"] = 0
@@ -320,7 +320,7 @@ def test_check_values_names_units_ranges(dep):
 
 
 
-# ----------------------------------------------------------------------------- sensors (Haffouz, decided)
+# ----------------------------------------------------------------------------- sensors (AI/forecasting lead, decided)
 def test_sensor_decisions_in_the_contract(dep):
     idx = machine_index(dep)
     assert idx["pump_1"]["shared"] == {"flow_rate": "meter_out_1.flow"}

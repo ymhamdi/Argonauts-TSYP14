@@ -278,7 +278,7 @@ def read_sim24(path: Path) -> dict | None:
     never a measurement. Only the numbers the panel shows, None if the file is missing or
     has no fixed + mpc runs. The saving is HEAT INPUT (heater_1: the waste heat the site
     supplies); the electricity the rig buys (Peltier + pumps) is shown apart: it does not drop
-    (NEXT_STEPS decision 5). No cost: the tariff is a placeholder."""
+    (team decision on the wording). No cost: the tariff is a placeholder."""
     try:
         d = json.loads(path.read_text(encoding="utf-8"))
         runs = {r["policy"]: r for r in d["runs"] if float(r.get("theta_scale", 1.0)) == 1.0}
@@ -356,7 +356,7 @@ class Verifier:
         state._touch()
 
 
-# ---------------------------------------------------------------------------- AAS (Ons's aas/ output)
+# ---------------------------------------------------------------------------- AAS (the aas/ output)
 def load_aas(path: Path) -> dict[str, Any] | None:
     """gateway/data/aas/aas.json (python -m aas build) -> types -> instances with their
     parameters (value, unit, source / estimated_by / to_measure) and variables."""

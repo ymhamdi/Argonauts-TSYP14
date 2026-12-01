@@ -64,13 +64,13 @@ flowchart LR
 |---|---|---|
 | `fallback_twin_side_effect` | fixed on `main` (`bfe4b38`). The scenario asserts **no** divergence with both boards in fallback, captioned as fixed | OK? |
 | Planned duty bars (Planifier) | needs `Plan.U_pred` in `edge_ai/rig_mpc.py`: one minimal, separate commit, flagged in the PR | OK to add it? |
-| `fouling` | shows the Stage 2 `UA_drive` estimate only, while `edge_ai/health.py` is not on `main` | merge `mhamdi/edge-ai` first? |
+| `fouling` | shows the Stage 2 `UA_drive` estimate only, while `edge_ai/health.py` is not on `main` | merge the edge-AI branch first? |
 | `sensor_dropout`, `last_line_of_defence` | injected inside twin3d without changing stack code: an instance-level wrapper feeds the board's STM32 a missing `T_top`; the clamp is lifted with `replace(rig.p, T_clamp=…)`. Both are labelled as injected faults | OK? |
 | Engine | PyBullet, or a 2 h three.js spike first (`DECISION.md`) | which? |
 
 ## Rules I'll keep
 
-- Branch `mhamdi/twin3d`, one commit per milestone, a PR at the end, nothing pushed to `main`.
+- The twin3d branch, one commit per milestone, a PR at the end, nothing pushed to `main`.
 - No edits in `contract/`, `security/`, `gateway/`, `firmware/`, `infra/`, `dashboard/` or `edge_ai/`, except the flagged commit above.
 - `infra/.env` and `security/keys/` are never read; dev mode and ephemeral keys only.
 - Every milestone in `PROGRESS.md` with its exact command and output.

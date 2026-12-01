@@ -1,4 +1,4 @@
-# sign_packet — ESP-IDF signing component (for Haffouz)
+# sign_packet — ESP-IDF signing component (for the AI/forecasting lead)
 
 Signs every MQTT payload with the board's Ed25519 key, so the laptop can prove each
 reading came from *this* ESP32 and was not changed or replayed. You call one function,
@@ -11,7 +11,7 @@ reading came from *this* ESP32 and was not changed or replayed. You call one fun
 | `test_vectors/gen_vectors.py` | regenerates both from the Python reference (`security/argosec/envelope.py`) |
 | `host_test/` | builds the exact `.c` on a PC (stubbed NVS/FreeRTOS, real libsodium): `host_sign`, `host_vectors` |
 
-Owner of this folder's content: trust layer (Mayssam). Integration into the firmware: Haffouz.
+Owner of this folder's content: trust layer (the gateway/security lead). Integration into the firmware: the AI/forecasting lead.
 
 ## 1. Which board signs what (`contract/site.example.json`)
 
@@ -125,7 +125,7 @@ try to "fix up" an envelope after it is signed.
 ## 4. Provisioning (once per board, on the laptop)
 
 ```sh
-python security/keytool.py gen esp32-01   # done already for esp32-01/02/03 on Mayssam's laptop
+python security/keytool.py gen esp32-01   # done already for esp32-01/02/03 on the gateway/security lead's laptop
 python security/keytool.py nvs esp32-01   # -> security/keys/esp32-01.nvs.csv  (kid, source, SECRET seed)
 
 # build an NVS image and flash it to the 'nvs' partition (offset/size from your partitions.csv)

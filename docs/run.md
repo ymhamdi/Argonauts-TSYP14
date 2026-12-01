@@ -8,7 +8,7 @@ testnet over the internet. One command per step: [`docs/demo-checklist.md`](demo
  ESP32s / sim_nodes ──MQTT/TLS 8883──► NATS ──TLS 4222──► gateway ──► SQLite (gateway/data/argonauts.db)
         ▲                                │                   ├──outbox──► Neo4j (local, or AuraDB)
         │ setpoint (every 10 s)          │                   └──outbox──► Hedera testnet topic 0.0.11444106
-        └──────────── keeper ◄─setpoint_request── planner (demo_planner.py / Haffouz's MPC)
+        └──────────── keeper ◄─setpoint_request── planner (demo_planner.py / the edge_ai MPC)
  dashboard :8080 ◄──dashboard user─────┘
 ```
 
@@ -29,8 +29,8 @@ testnet over the internet. One command per step: [`docs/demo-checklist.md`](demo
 python scripts\demo.py start                # NATS + Neo4j containers (healthy), gateway in dev mode (1-min periods),
                                             #   setpoint keeper + stand-in planner (demo plan every 5 min)
 python scripts\demo.py start --native-nats  # same, NATS as a Windows process (real ESP32s on the WiFi, §4)
-python scripts\demo.py start --no-planner   # Haffouz's planner sends the setpoint requests instead
-python scripts\demo.py start --planner edge_ai  # Mhamdi's MPC (branch mhamdi/edge-ai) instead of the stand-in:
+python scripts\demo.py start --no-planner   # an external planner sends the setpoint requests instead
+python scripts\demo.py start --planner edge_ai  # the edge_ai MPC instead of the stand-in:
                                             #   found here once merged, in a git worktree, or at EDGE_AI_DIR
 python scripts\demo.py sim                  # 3 simulated nodes, one process, one rig (or --nodes site3: only the twin)
 python scripts\demo.py status --links       # processes, containers, STM32 modes, keeper setpoints, batches, outbox, Neo4j
@@ -76,10 +76,10 @@ Never run `docker compose config` without `--quiet`: it prints the secrets from 
 
 ### Plug in a real planner / real boards
 
-* **Planner:** `demo.py start --planner standin|edge_ai|none`; `edge_ai` = Mhamdi's MPC (`edge_ai/`, Stage 3 forecaster from `edge_ai/settings/planner.json` `"forecaster"`, or `--forecaster persistence|gru`); `none` = your own process publishes `setpoint_request` as NATS user `planner` (`docs/models.md` §1).
+* **Planner:** `demo.py start --planner standin|edge_ai|none`; `edge_ai` = the MPC (`edge_ai/`, Stage 3 forecaster from `edge_ai/settings/planner.json` `"forecaster"`, or `--forecaster persistence|gru`); `none` = your own process publishes `setpoint_request` as NATS user `planner` (`docs/models.md` §1).
 * **Real boards:** `demo.py start --native-nats --real site1,site2` (saved for `sim`), then `demo.py sim`: only site3 (the twin) is simulated. `sim` refuses to simulate a site whose kid already sends (two signers with one kid = replays).
 * **Mixed:** `--real site1` simulates site2 and site3 next to the real node 1; the sim's rig then has no real counterpart for site1 (pipe energies will not balance across real/sim ends).
-* **Check:** `demo.py status` (machines online, STM32 modes, keeper setpoints, the planner's last plan), `demo.py opcua` (what Ons's OPC UA server shows).
+* **Check:** `demo.py status` (machines online, STM32 modes, keeper setpoints, the planner's last plan), `demo.py opcua` (what the OPC UA server shows).
 * **Back to simulation:** `demo.py start --real ""` (clears the saved list), then `demo.py sim`.
 
 ## 3. Neo4j: local or AuraDB

@@ -1,10 +1,10 @@
 """Stages 1-2 for the stack's rig: Kalman filter on the tank temperatures and RLS on the
-parameters that are identifiable from verified telemetry (docs/edge-ai/MISMATCH_PLAN.md).
+parameters that are identifiable from verified telemetry (see edge_ai/README.md).
 
 Stage 1  x = [hot-tank layers top -> bottom (as many as the contract has), T_cold],
          model = rig_model.Rig (edge_ai.rig.discrete_model), inputs = measured P_heater,
          P_peltier, pump_1 flow (meter_out_1.flow, the shared sensor) and both ambients.
-Stage 2  RLS with forgetting (Haffouz's ``rls.RLS`` core) on 60 s window means:
+Stage 2  RLS with forgetting (the ``rls.RLS`` core) on 60 s window means:
          - UA_hot:   P_heat - C_hot dT_mean/dt - Q_sent = UA_hot (T_mean - T_amb1),
                      Q_sent = G (T_supply - T_return) at meter_out_1
          - UA_drive: Q_drive (node 2 ESP32 estimate) = UA_drive (T_drive - T_amb2)

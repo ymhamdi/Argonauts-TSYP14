@@ -19,7 +19,7 @@
 #define BOARD_PIN_NUM(p) ((p) % 16)
 
 /* STM32: any Nucleo-64 (NUCLEO-F401RE / F411RE / F446RE share the pinout and the Arduino headers
- * used below). CHOSEN: Nucleo, per docs/handover/04_hardware.md ("Nucleo / Blue Pill") and
+ * used below). CHOSEN: Nucleo, per the hardware design notes ("Nucleo / Blue Pill") and
  * docs/uart.md (USART2 = ST-Link virtual COM on Nucleo). BENCH: read the board's printed name. */
 #define BOARD_STM32_NAME "Nucleo-64 (F401RE / F411RE / F446RE)"
 #define BOARD_STM32_TIMER_CLK_HZ 84000000u   /* F401 at 84 MHz: the slowest of the three (SHEET) */
@@ -31,7 +31,7 @@
 #define BOARD_ESP32_UART_RX_GPIO 16          /* UART2 RX (ESP32 GPIO number) */
 #define BOARD_ESP32_UART_TX_GPIO 17          /* UART2 TX */
 
-/* ESP32: DOC "ESP32 DevKit" (docs/handover/04_hardware.md A5); ESP-IDF v5.5.6 (firmware/README.md) */
+/* ESP32: DOC "ESP32 DevKit" (hardware design notes); ESP-IDF v5.5.6 (firmware/README.md) */
 #define BOARD_ESP32_NAME "ESP32-DevKitC (ESP32-WROOM-32)"
 
 /* Pins follow the node as built (node 1 wiring, 18 Nov 2026): firmware/HARDWARE.md "Node wiring".

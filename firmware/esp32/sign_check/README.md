@@ -1,6 +1,6 @@
 # sign_check: `sign_packet` on a real ESP32
 
-First thing to run on an ESP32, before any real telemetry (Mayssam's request): build the signing
+First thing to run on an ESP32, before any real telemetry (the gateway/security lead's request): build the signing
 component `../sign_packet/components/argonauts_sign` (used **unchanged**) with the ESP-IDF
 toolchain, then check on the chip that it signs **byte for byte** like the Python reference.
 If one byte differs, the gateway rejects every packet (`bad_sig`).
@@ -28,7 +28,7 @@ PASS telemetry_heater_bool (… us)
 SIGN_CHECK RESULT: 11/11 vectors match the Python reference (slowest signature … us)
 ```
 
-Send that output (or a `FAIL` with its expected / got lines) to Mayssam.
+Send that output (or a `FAIL` with its expected / got lines) to the gateway/security lead.
 
 ## Before a board: the same program on a PC
 

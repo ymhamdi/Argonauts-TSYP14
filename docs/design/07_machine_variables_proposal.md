@@ -1,18 +1,18 @@
 # Argonauts — Machine Variables Proposal (for team review)
 
-> Draft by Haffouz, to unblock while we wait on schema decision. Not final — react/edit freely.
+> Draft by the AI/forecasting lead, to unblock while we wait on schema decision. Not final — react/edit freely.
 
 ## 1. Which schema should we keep?
 
 We currently have **two separate, non-connected machine-description formats**:
 
-| | `contract/site.json` (Mayssam's branch) | `integration_machines_etapes_1_a_7/` (Ons's branch) |
+| | `contract/site.json` (the trust-layer branch) | `integration_machines_etapes_1_a_7/` (the AAS branch) |
 |---|---|---|
 | Machines named | `heater_1`, `tank_hot_1`, `pump_1`, `chiller_1`, `tank_cold_1` | families: PUMP, BOILER, CHILLER, ENGINE... |
 | Wired into | signing → gateway → Hedera anchoring → Neo4j (the real pipeline) | its own Flask UI + validator, nothing downstream yet |
 | Status | marked "needs team review" | has its own smoke test, works standalone |
 
-**Proposal: `site.json` wins**, because it's the one already connected to everything that actually runs (signer, gateway, Hedera, Neo4j). Ons's work isn't wasted — her **families → generic/specific attributes → compatibility rules** structure is good design and should be kept, just rewired to validate against `site.json`'s schema instead of its own separate one.
+**Proposal: `site.json` wins**, because it's the one already connected to everything that actually runs (signer, gateway, Hedera, Neo4j). The AAS lead's work isn't wasted — its **families → generic/specific attributes → compatibility rules** structure is good design and should be kept, just rewired to validate against `site.json`'s schema instead of its own separate one.
 
 **Open ask to the team:** confirm this, or argue for the reverse, before more code gets built on either side.
 

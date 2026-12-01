@@ -7,11 +7,11 @@
 * gateway / controller / planner / aas / dashboard users (aas and dashboard are read-only):
   - controller = the setpoint keeper (python -m argogw.keeper): reads setpoint_request,
     publishes setpoint (+ replies to the planner's requests)
-  - planner = Haffouz's MPC / fixed schedule: may publish ONLY setpoint_request, for the
+  - planner = the MPC / fixed schedule: may publish ONLY setpoint_request, for the
     actuators of the measured sites, and read what it needs to decide; plus its health alerts
     (edge_ai/health.py descaling: the chiller's drive exchanger) on argonauts.<site>.alert of
     the measured sites that have a chiller, nothing else
-  - aas = Ons's AAS / OPC UA adapter: read-only (verified telemetry, records,
+  - aas = the AAS / OPC UA adapter: read-only (verified telemetry, records,
     proof.status, settlements), denied every publish
   - devwatch = bring-up tools (scripts/watch_devices.py, demo checks): read-only, the
     ONLY reader of raw *.telemetry besides the gateway
@@ -86,7 +86,7 @@ def permissions(dep: dict) -> dict[str, dict]:
                     for x in ("*.verified", "*.heartbeat", "*.record", "*.status", "*.setpoint", "proof.status",
                               settle[s], "alert")] + ["_INBOX.>"],
         },
-        "aas": {                 # Ons's AAS / OPC UA adapter: read-only, narrower than the dashboard
+        "aas": {                 # the AAS / OPC UA adapter: read-only, narrower than the dashboard
             "types": ["STANDARD"],
             "pub": [],           # explicit deny of everything
             "sub": [f"argonauts.{s}.{x}" for s in sites for x in ("*.verified", "*.record", "proof.status", settle[s])],

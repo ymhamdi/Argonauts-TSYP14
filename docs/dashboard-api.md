@@ -1,4 +1,4 @@
-# Dashboard API (for Youssef Atig)
+# Dashboard API (for the dashboard lead)
 
 Everything the dashboard needs arrives on NATS. The dashboard only **reads**: its NATS
 user is denied every publish. All examples below are **real messages captured on
@@ -15,7 +15,7 @@ Hedera topic: [`docs/hedera.md`](hedera.md).
 |---|---|
 | Browser | WebSocket over TLS: `wss://<laptop>:8443` (nats.ws) |
 | Backend | NATS over TLS: `tls://<laptop>:4222` |
-| User | `dashboard` (read-only). Password: ask Mayssam (it lives only in `infra/.env`, never in git or chat) |
+| User | `dashboard` (read-only). Password: ask the gateway/security lead (it lives only in `infra/.env`, never in git or chat) |
 | TLS | dev CA: `infra/nats/certs/ca.pem` (generated per laptop by `infra/gen-certs.sh`, trust it in the browser/OS) |
 | Subscribe | `argonauts.>` (everything you may read: NATS filters out raw `*.telemetry`) or the narrower subjects below |
 

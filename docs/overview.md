@@ -1,20 +1,20 @@
 # Overview: what is built, where, and what is not built yet
 
 The detail behind the root [`README.md`](../README.md). It holds everything the README used to
-list before 18 Nov 2026, brought up to date. Numbers: [`readme-facts.md`](readme-facts.md).
+list before 18 Nov 2026, brought up to date.
 
 ## Where the code is (18 Nov 2026)
 
 | Branch | Owner | Contains | State |
 |---|---|---|---|
 | `main` | team | The stack (`contract/`, `security/`, `gateway/`, `infra/`, `scripts/`), `edge_ai/`, `aas/`, `dashboard/`, `firmware/`, `docs/` | PRs #1, #2 and #4–#9 merged; #3 closed (contract v4 came in with #4) |
-| `mhamdi/twin3d` | Youssef El Mhamdi | `twin3d/`: the 3D digital twin, running the stack's own code | PR #10, draft |
-| `mhamdi/edge-ai` | Youssef El Mhamdi | `edge_ai/` is on `main`; 2 newer commits (descaling alert, Stage 3 forecasters, a 24 h horizon option) | not merged, no PR yet |
-| `youssef/firmware` | Youssef El Mhamdi | merged in #6 and #8; 3 newer commits (`sign_check` on a real ESP32) | not merged, no PR yet |
-| `ons2` | Ons Sassi | 8 commits of 18 Nov: contract v4 "rig as built" (leak sensor, `T_safe_trip`, mode safe), firmware, gateway, simulator and dashboard changes | not merged, no PR yet |
-| `nouvelle-version` | Ons Sassi | `argonauts_aas_v3/`: contract v3 → AAS → read-only OPC UA server, plus a dashboard | integrated as `aas/` (v4) in #4 |
-| `haffouz/edge-ai` | Mohamed Amin Haffouz | First edge-AI prototype on its own synthetic rig | superseded by `edge_ai/`, kept for reference |
-| `ons`, `mayssam/trust-layer`, `mhamdiyjarebfdash` | – | Earlier versions (an earlier AAS, the trust layer before multi-node, dashboard design groundwork) | superseded or paused |
+| twin3d branch | firmware lead | `twin3d/`: the 3D digital twin, running the stack's own code | PR #10, draft |
+| edge-AI branch | firmware lead | `edge_ai/` is on `main`; 2 newer commits (descaling alert, Stage 3 forecasters, a 24 h horizon option) | not merged, no PR yet |
+| firmware branch | firmware lead | merged in #6 and #8; 3 newer commits (`sign_check` on a real ESP32) | not merged, no PR yet |
+| prototype-rig branch | AAS lead | 8 commits of 18 Nov: contract v4 "rig as built" (leak sensor, `T_safe_trip`, mode safe), firmware, gateway, simulator and dashboard changes | not merged, no PR yet |
+| `nouvelle-version` | AAS lead | `argonauts_aas_v3/`: contract v3 → AAS → read-only OPC UA server, plus a dashboard | integrated as `aas/` (v4) in #4 |
+| first edge-AI prototype branch | AI/forecasting lead | First edge-AI prototype on its own synthetic rig | superseded by `edge_ai/`, kept for reference |
+| earlier AAS, trust-layer and dashboard-design branches | – | Earlier versions (an earlier AAS, the trust layer before multi-node, dashboard design groundwork) | superseded or paused |
 
 `contract/site.example.json` (v4) is the single source of truth for machines, variables, units
 and parameters. Its rules are in [`contract/README.md`](../contract/README.md). Open a PR and
@@ -67,7 +67,7 @@ ping the team before changing anything in `contract/`.
 - **Service:** a NATS service (`python -m edge_ai.planner`, or `demo.py start --planner edge_ai`) that sends `setpoint_request`s to the keeper.
 - **Validation:** an in-process harness on the stack's simulator, fixed plan vs MPC. See [`edge_ai/README.md`](../edge_ai/README.md) and `edge_ai/results/`.
 
-### AAS / OPC UA (`aas/`, by Ons Sassi; from branch `nouvelle-version`)
+### AAS / OPC UA (`aas/`, by the AAS lead; from branch `nouvelle-version`)
 - **Contract:** contract v4, checked with the gateway's own config check (`argosec.siteconfig`).
 - **AAS:** builds Asset Administration Shells (IEC 63278), one Type per machine type and one Instance per machine. Pushing them to BaSyx is implemented but untested.
 - **OPC UA:** serves the verified feed read-only on `opc.tcp://<laptop>:4840/argonauts`.
@@ -87,7 +87,7 @@ ping the team before changing anything in `contract/`.
 
 ## Not built yet
 - **Firmware:** the STM32 board code (HAL), which needs the hardware answers (board, pins, ROM IDs, K-factor, shunt); running the ESP32 node app on a board.
-- **Models:** a trained GRU forecaster; policy distillation for the microcontrollers; predictive maintenance on `main` (a descaling alert exists on `mhamdi/edge-ai`, not merged).
+- **Models:** a trained GRU forecaster; policy distillation for the microcontrollers; predictive maintenance on `main` (a descaling alert exists on the edge-AI branch, not merged).
 - **Tariff:** the official STEG tariff. The planner's costs use a labelled placeholder.
 
 ## Architecture

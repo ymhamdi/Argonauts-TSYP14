@@ -2,7 +2,7 @@
 
 * Names and parameters come from the contract (``contract/site.example.json``) through the
   stack's own parser (``argosec.siteconfig``): no hand-copied machine ids or values.
-* The plant model IS ``security/tools/rig_model.py`` (Mayssam's energy-balanced rig, the
+* The plant model IS ``security/tools/rig_model.py`` (the stack's energy-balanced rig, the
   physics the simulator runs): its ``Rig.step`` and ``Rig.loop`` are evaluated around an
   operating point to get the planner's linear model, so there is no second set of
   equations or constants to keep in sync. The only values the planner changes are the

@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "deployment": "argonauts-makeathon",
+  "deployment": "argonauts-demo",
   "description": "INVALID on purpose: tank_hot_1.volume_m3 is given in L/min instead of m3. Units are part of the contract: the type-check must refuse it.",
   "carriers": [
     "heat",

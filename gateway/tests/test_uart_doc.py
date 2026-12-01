@@ -268,5 +268,5 @@ def test_link_and_section_7_decided():
     for s in ("**115200 baud, 8N1**", "USART1: PA9 = TX, PA10 = RX", "UART2: GPIO16 = RX, GPIO17 = TX",
               "common ground", "no level shifter", "one telemetry frame per second"):
         assert s in DOC, s
-    assert "## 7. Decided (2026-11-15, decided by Mayssam, Haffouz to confirm on hardware)" in DOC
-    assert "to confirm with Haffouz**" not in DOC and "PROPOSAL" not in DOC
+    assert "## 7. Decided (2026-11-15, decided by the gateway/security lead, the AI/forecasting lead to confirm on hardware)" in DOC
+    assert "to confirm with the AI/forecasting lead**" not in DOC and "PROPOSAL" not in DOC

@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "deployment": "argonauts-makeathon",
+  "deployment": "argonauts-demo",
   "description": "INVALID on purpose (demo 5): chiller_1 is configured for a 75 degC drive (T_drive_min), but tank_hot_1 delivers 55 degC across pipe_12. The type-check must refuse it.",
   "carriers": [
     "heat",

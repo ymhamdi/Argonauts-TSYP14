@@ -62,7 +62,7 @@ Message #12 (consensus `1794760976.628624146`) anchors the hash of the v3 `site.
 
 ## Contract v4 (2026-11-16)
 
-`site.json` v4 (Haffouz's hardware review: 4 hot-tank layers, `teg_1`, YF-S201 range,
+`site.json` v4 (the AI/forecasting lead's hardware review: 4 hot-tank layers, `teg_1`, YF-S201 range,
 55/59/60 °C limits) anchored once, by the gateway at start-up:
 message **#282** (consensus `1794851148.741098461`,
 [HashScan](https://hashscan.io/testnet/transaction/1794851148.741098461))
@@ -79,5 +79,5 @@ start-up: message **#1683** (consensus `1794880720.335750982`,
 [HashScan](https://hashscan.io/testnet/transaction/1794880720.335750982))
 `{"type":"config","kind":"site","sha256":"1a2f4f4cee7094783b3f1e9f6684f3ed435a058102bf24df66202410abd3e9be"}`.
 
-These are **dev keys** (Makeathon testnet). Real boards get new keys at commissioning
+These are **dev keys** (demonstration testnet). Real boards get new keys at commissioning
 (`keytool.py gen --rotate`), which the gateway registers again.

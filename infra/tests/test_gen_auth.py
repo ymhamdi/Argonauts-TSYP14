@@ -47,7 +47,7 @@ def test_service_users():
 
 def test_keeper_and_planner():
     """controller = setpoint keeper: reads requests, writes setpoints, answers requests.
-    planner (Haffouz): may publish ONLY setpoint_request, for the real actuators."""
+    planner (AI/forecasting lead): may publish ONLY setpoint_request, for the real actuators."""
     p = gen_auth.permissions(load_site(CONTRACT_DIR / "site.example.json"))
     c, pl = p["controller"], p["planner"]
     assert c["sub"] == [f"argonauts.site{i}.*.setpoint_request" for i in (1, 2, 3)] and c["allow_responses"]
@@ -90,7 +90,7 @@ def test_refuses_invalid_site(tmp_path):
 
 
 def test_aas_adapter_is_read_only():
-    """Ons's AAS / OPC UA adapter: verified telemetry, records, proof.status and settlements,
+    """The AAS / OPC UA adapter: verified telemetry, records, proof.status and settlements,
     nothing else, and no publish at all."""
     p = gen_auth.permissions(load_site(CONTRACT_DIR / "site.example.json"))["aas"]
     assert p["types"] == ["STANDARD"] and p["pub"] == []

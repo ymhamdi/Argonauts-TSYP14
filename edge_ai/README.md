@@ -7,12 +7,12 @@ There is **one plant model**: `security/tools/rig_model.py`, the rig the simulat
 | Module | What |
 |---|---|
 | `edge_ai/rig.py` | `RigSpec.from_contract()`: machine roles, variable names and parameters from the contract, with no hand-copied machine ids. Any number of hot-tank layers (from the contract's tank variables). `RigTheta`: the parameters Stage 2 estimates, starting at rig_model's and the contract's values. `discrete_model()`: the linear model **evaluated from `rig_model.Rig.step`** around an operating point and composed over the decision period. It equals 300 one-second rig steps to 1e-6 K on the hot tank, and within 0.07 K on the cold tank (Peltier efficiency linearised at the current lift). `loop_coeffs()`: T_drive from `rig_model.Rig.loop` (the pipe inlet, contract v4) |
-| `edge_ai/estimator.py` | Stage 1: Kalman filter on [hot layers top → bottom, T_cold], with the model above. Stage 2: RLS with forgetting (Haffouz's `rls.RLS` core) on UA_hot, the pipe-leg UA, the drive-exchanger UA, cold-tank UA (+K_back) and the Peltier η. COP is **not** estimated (circular, see `docs/edge-ai/MISMATCH_PLAN.md`). Only window pairs with steady inputs update the RLS |
+| `edge_ai/estimator.py` | Stage 1: Kalman filter on [hot layers top → bottom, T_cold], with the model above. Stage 2: RLS with forgetting (the original `rls.RLS` core) on UA_hot, the pipe-leg UA, the drive-exchanger UA, cold-tank UA (+K_back) and the Peltier η. COP is **not** estimated (circular: the emulated cold output is computed from it). Only window pairs with steady inputs update the RLS |
 | `edge_ai/rig_mpc.py` | MILP (HiGHS) in duties, one solve per pump_1 duty in `{0, 0.6, 0.9}`, the cheapest kept (contract v4: a duty that moves water stays ≥ 0.55 so pipe_12 is inside the YF-S201 range, `flow_range_min` 1.0 L/min; checked at start-up). 5-min steps, 3 h horizon, every step its own decision (no move-blocking: with blocks the receding horizon kept postponing the reheat, see `results/2026-11-16_rejected_block3/`). The candidates are solved in parallel, stopping at a 1 % MIP gap: median 0.55 s per decision over 24 h |
 | `edge_ai/gru.py` | Stage 3 forecaster interface, persistence baseline, optional GRU (PyTorch, lazy import). The planner runs on persistence; it refuses `gru` until a trained checkpoint exists |
 | `edge_ai/planner_core.py` | Transport-free planner: `ingest(window, t)`, `decide(t)`, JSON checkpoint |
 | `edge_ai/planner.py` | The NATS service (user `planner`, TLS) |
-| `edge_ai/harness.py` | Validation track 1, "PlantSim in-process": Mayssam's `PlantSim` imported **unmodified**, plus a labelled keeper emulation outside it |
+| `edge_ai/harness.py` | Validation track 1, "PlantSim in-process": the stack's `PlantSim` imported **unmodified**, plus a labelled keeper emulation outside it |
 | `settings/planner.json` | Ceiling, bands, gates, horizon, pump candidates, pump_2's fixed duty; each with its source |
 | `settings/tariff.placeholder.json` | **PLACEHOLDER, not a STEG tariff.** `tariff.flat.json` is the flat reference |
 
@@ -59,7 +59,7 @@ uv pip install --python .venv/Scripts/python.exe -e "./security[tools]" -e ./gat
 # validation track 1 (no NATS, no keys): fixed plan vs MPC, 24 h simulated
 .venv/Scripts/python.exe -m edge_ai.harness --hours 24 --theta-scale 1.3 --out edge_ai/results/<date>
 
-# live stack (Mayssam's dev setup: infra/.env, certs, device keys)
+# live stack (the gateway/security lead's dev setup: infra/.env, certs, device keys)
 python scripts/demo.py start --no-planner
 python scripts/demo.py sim
 .venv/Scripts/python.exe -m edge_ai.planner --dry-run      # first: decide and log only
@@ -94,19 +94,19 @@ Run the commands from the repo root as shown.
 
 The saving is the same with the flat tariff (−21 %), so it does not come from the placeholder tariff's shape: the MPC runs the hot tank cooler (less loss to the room and the drive exchanger) while keeping both bands. The emulated Q_cold is lower for the same reason (it follows Q_drive); it is a KPI, not an objective. With priors 30 % off, Stage 2 converges and the result is the same.
 
-On the live stack, Mayssam ran the planner when reviewing this branch on 2026-11-16: MPC solved in 3.8 s, the keeper accepted all 4 setpoints, the boards switched to remote with the planner's duties, and the twin mirrored them. **No result here comes from the live NATS stack.**
+On the live stack, the gateway/security lead ran the planner when reviewing this branch on 2026-11-16: MPC solved in 3.8 s, the keeper accepted all 4 setpoints, the boards switched to remote with the planner's duties, and the twin mirrored them. **No result here comes from the live NATS stack.**
 
 ## Open questions
 
-- **Youssef:** the official STEG tariff. Every cost here uses the placeholder; compare with the flat-tariff column.
-- **Mayssam:**
+- **Firmware lead:** the official STEG tariff. Every cost here uses the placeholder; compare with the flat-tariff column.
+- **Gateway/security lead:**
   - whether pump_2 matters thermally on the physical rig;
   - a demand profile, if objective (b) is ever wanted.
-- **Haffouz:**
+- **AI/forecasting lead:**
   - agreement to drop the COP regression;
   - the STM32's real local fixed schedule (the simulator's `FALLBACK` is a stand-in);
   - whether the planner model should move to the STM32 later.
 
 ## History
 
-Haffouz's first prototype (its own synthetic rig, RC model, Kalman filter, three-stage state and MPC) was removed from this package so there is one plant model. It is still on branch `haffouz/edge-ai` (`f9b7574`), and his recap is in `docs/edge-ai/HAFFOUZ_PROTOTYPE_RECAP.md`. This package keeps his RLS core (`rls.py`) and forecaster (`gru.py`). The planning notes for this work are in `docs/edge-ai/`.
+The AI/forecasting lead's first prototype (its own synthetic rig, RC model, Kalman filter, three-stage state and MPC) was removed from this package so there is one plant model. It is still on the first edge-AI prototype branch (`f9b7574`). This package keeps its RLS core (`rls.py`) and forecaster (`gru.py`).

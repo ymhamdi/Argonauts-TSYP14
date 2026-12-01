@@ -1,4 +1,4 @@
-"""Recursive least squares with exponential forgetting (Haffouz's Stage 2 core).
+"""Recursive least squares with exponential forgetting (the original Stage 2 core).
 
 Used by ``edge_ai.estimator.RigEstimator`` for the rig parameters it identifies from
 verified telemetry (UA_hot, UA_leg, UA_drive and the cold-tank / Peltier terms). The

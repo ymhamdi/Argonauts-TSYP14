@@ -1,11 +1,11 @@
-# Models (for Haffouz and Ons)
+# Models (for the AI/forecasting and AAS leads)
 
 What the planner sends, and the physical model the dev-mode simulator runs (so the MPC
 and the twin can be tested without the rig). Contract: `contract/site.example.json`;
 variables and units: [`docs/variables.md`](variables.md); UART and STM32 modes:
 [`docs/uart.md`](uart.md) §5.
 
-## 1. Planner → setpoint keeper (Haffouz)
+## 1. Planner → setpoint keeper (AI/forecasting lead)
 
 **Publish `setpoint_request` with the planner user; the keeper handles the 10 s keep-alive.**
 
@@ -71,7 +71,7 @@ for site in ("site1", "site2"):
 Until your planner runs, `scripts/demo_planner.py` does exactly this with a fixed plan
 (heater 0.72, pumps 0.6, Peltier 0.2). Start with `python scripts/demo.py start
 --no-planner` when yours takes over. The password is `NATS_PASS_PLANNER` in
-`infra/.env` (ask Mayssam; never in git or chat).
+`infra/.env` (ask the gateway/security lead; never in git or chat).
 
 ## 2. Rig model of the simulator (`security/tools/rig_model.py`)
 
@@ -112,11 +112,11 @@ opens. The MPC should never get there: its bound is `T_max_mpc` 55 °C.
 Interlocks in every mode: heater 0 at `T_clamp` (59 °C, released at 57 °C) and while
 the KSD301 is open; Peltier 0 while `T_drive < T_drive_min` (45 °C, released at 46 °C;
 `T_drive` = `meter_in_2.T_supply`) or at `T_min` (5 °C). The
-real fixed schedule is Haffouz's firmware (`docs/uart.md` §5.2); the simulator's is a
+real fixed schedule is the node firmware (`docs/uart.md` §5.2); the simulator's is a
 conservative placeholder. `python scripts/demo.py netcut` shows the sequence on site2:
 offline, back in `local_fallback`, `remote` again on the next keep-alive.
 
-## 4. Twin (Ons)
+## 4. Twin (AAS lead)
 
 The simulated twin (`site3`) runs the same 4-layer rig model with its own parameter estimates
 (`UA_loss` +10 %, `UA_drive` −3 %), fed with the mirrored setpoints; it has no pumps, so

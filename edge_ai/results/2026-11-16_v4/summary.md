@@ -1,6 +1,6 @@
 # Fixed plan vs MPC: PlantSim in-process
 
-- Track: **PlantSim in-process**. Simulator: `PlantSim` from `origin/mayssam/integration` @ `2a1988e`, files identical to the stack: **True**. Branch head `8c1ee92`. (Provenance recomputed after the run: the harness first compared with `origin/main`, which still has the v3 simulator; the run used the v4 files, identical to the ref above.)
+- Track: **PlantSim in-process**. Simulator: `PlantSim` from `origin/<integration branch>` @ `2a1988e`, files identical to the stack: **True**. Branch head `8c1ee92`. (Provenance recomputed after the run: the harness first compared with `origin/main`, which still has the v3 simulator; the run used the v4 files, identical to the ref above.)
 - Keeper: EMULATED outside PlantSim (edge_ai.harness.KeeperEmulation).
 - 24 h simulated from 2026-11-16T00:00:00Z (t0 = 1794787200), seed 7, 1 s physics, 5 s windows, decisions (MPC and fixed plan alike) every 300 s of simulated time (contract control.decision_period_s).
 - Tariff: **PLACEHOLDER - not a STEG tariff**. Flat reference: FLAT reference tariff (1 per kWh) - shows how much of a saving comes only from the tariff's shape.

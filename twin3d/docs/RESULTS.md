@@ -1,6 +1,6 @@
 # Results (18 Nov 2026)
 
-**Stack:** `main` @ `6ea14bc`. **twin3d:** branch `mhamdi/twin3d` @ `e4449c9`. Windows 11, Python 3.12, RTX 5050.
+**Stack:** `main` @ `6ea14bc`. **twin3d:** the twin3d branch @ `e4449c9`. Windows 11, Python 3.12, RTX 5050.
 Exact commands and figures: `summary.json`.
 
 ## The twin adds zero physics
