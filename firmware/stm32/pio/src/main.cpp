@@ -167,7 +167,7 @@ static double read_leak_v(void)
     uint32_t pin = arduino_pin(NODE1_LEAK_ADC);
     pinMode(pin, INPUT_PULLDOWN); /* discharge: a floating input reads dry, not mid-rail noise */
     delayMicroseconds(100);
-    return analogRead(pin) * 3.3 / 4095.0;
+    return analogRead(analog_pin(NODE1_LEAK_ADC)) * 3.3 / 4095.0; /* the analog number: see pins.h */
 }
 
 static uint32_t pulse_from;  /* "pulse <n>": n short flashes (inverted 90 ms, 90 ms back) from pulse_from */
@@ -351,7 +351,7 @@ static void commands(uint32_t now)
             uint32_t pin = arduino_pin(NODE1_LEAK_ADC);
             double v_pd = read_leak_v();
             pinMode(pin, INPUT_ANALOG);
-            double v_an = analogRead(pin) * 3.3 / 4095.0;
+            double v_an = analogRead(analog_pin(NODE1_LEAK_ADC)) * 3.3 / 4095.0;
             pinMode(pin, INPUT_PULLUP);
             delayMicroseconds(200);
             int d_pu = digitalRead(pin);
@@ -803,7 +803,10 @@ void setup()
     pinMode(arduino_pin(NODE1_CUTOFF_INPUT), INPUT_PULLUP);
 #endif
     mpu_begin();
-    Log.print("leak sensor: PA1 every ");
+    if (analog_pin(NODE1_LEAK_ADC) >= NUM_ANALOG_INPUTS) Log.println("leak sensor: PA1 has NO ADC channel here: it reads 0 V");
+    Log.print("leak sensor: PA1 (A");
+    Log.print(analog_pin(NODE1_LEAK_ADC));
+    Log.print(") every ");
     Log.print(NODE1_LEAK_SAMPLE_MS);
     Log.print(" ms, SAFE above ");
     Log.print(NODE1_LEAK_THRESHOLD_V, 2);
