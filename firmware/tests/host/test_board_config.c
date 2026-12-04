@@ -81,7 +81,13 @@ int main(void)
     CHECK(BOARD_STM32_TIMER_CLK_HZ / BOARD_PUMP_PWM_HZ >= 1000);
     /* the relay window: room for both the shortest on and the shortest off time */
     CHECK(NODE2_RELAY_PERIOD_MS >= 2 * NODE2_RELAY_MIN_MS && NODE2_RELAY_MIN_MS >= 500);
-    CHECK(NODE1_LEAK_THRESHOLD_V > 0.2 && NODE1_LEAK_THRESHOLD_V < 3.3 && NODE1_LEAK_HOLD_MS >= 1000);
+    /* leak: SAFE within ~0.5 s, but a hold of several samples (noise / a splash is not a leak) */
+    CHECK(NODE1_LEAK_THRESHOLD_V > 0.2 && NODE1_LEAK_THRESHOLD_V < 3.3);
+    CHECK(NODE1_LEAK_HOLD_MS >= 300 && NODE1_LEAK_HOLD_MS <= 500 && NODE1_LEAK_HOLD_MS >= 4 * NODE1_LEAK_SAMPLE_MS);
+    /* pump relay: on the L298N's freed IN1 (D4), never the UART / LED / I2C / leak pins */
+    CHECK(NODE1_PUMP_RELAY_PIN == BOARD_PUMP_IN1 && NODE1_PUMP_RELAY_MIN_MS >= 1000);
+    CHECK(NODE1_PUMP_RELAY_PIN != NODE1_LEAK_ADC && NODE1_PUMP_RELAY_PIN != BOARD_FLOW_INPUT &&
+          NODE1_PUMP_RELAY_PIN != BOARD_STM32_UART_TX && NODE1_PUMP_RELAY_PIN != BOARD_STM32_UART_RX);
 
     /* DS18B20: one entry per contract position; an unassigned (all-zero) ROM is never "valid",
      * so its position reads missing and the interlocks hold the actuator at 0 */

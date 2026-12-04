@@ -151,6 +151,32 @@ static void test_safe_leak(void)
     CHECK_EQ_INT(t.present & UP_PRESENT_LEAK, 0);
 }
 
+/* SAFE between ticks (node_app_safe_node1): the platform samples the leak faster than 1 Hz; the
+ * outputs go off at once, the same decision as the tick's, and the next tick agrees with it */
+static void test_safe_between_ticks(void)
+{
+    ctl_config c;
+    node_app a;
+    ctl_config_node1(&c);
+    node_app_init(&a, &c);
+    up_tlm_node1 t;
+    node1_meas m = {150.0, false, 50.0, 49.0, 48.0, 47.0, 1.2, 50.0, 48.0, 24.0, false, NAN, false, NAN, true, false};
+    tick1(&a, 0, &m, &t);
+    m.leak = true;
+    node_app_safe_node1(&a, &m);                         /* 400 ms after the tick, no frame */
+    CHECK(a.force_off && a.trip == UP_FLAG_TRIP_LEAK);
+    tick1(&a, 1000, &m, &t);
+    CHECK(a.force_off && t.pump_duty == 0 && t.flags == (UP_FLAG_LEAK | UP_FLAG_TRIP_LEAK));
+    m.leak = false;
+    node_app_safe_node1(&a, &m);                         /* dry: clears by itself, between ticks too */
+    CHECK(!a.force_off && a.trip == 0);
+    m.t_top = 60.0;                                      /* overheat between ticks: latched the same way */
+    node_app_safe_node1(&a, &m);
+    m.t_top = 40.0;
+    node_app_safe_node1(&a, &m);
+    CHECK(a.force_off && a.overheat_latched && a.trip == UP_FLAG_TRIP_OVERHEAT);
+}
+
 /* SAFE, overheat: T_top above control.T_safe_trip (55 degC) latches until a reset (node_app_init) */
 static void test_safe_overheat(void)
 {
@@ -266,6 +292,7 @@ int main(void)
     test_leds();
     test_relay_window();
     test_safe_leak();
+    test_safe_between_ticks();
     test_safe_overheat();
     test_pump_held();
     test_pump_test();
