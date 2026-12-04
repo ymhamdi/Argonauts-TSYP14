@@ -373,15 +373,20 @@ class HilBoard:
                             self.leak_v, self.safe = v, "SAFE" in line
                             print(f"site1 STM32: leak sensor {v:.2f} V" + ("  SAFE: all outputs off" if self.safe else ""),
                                   flush=True)
-                elif line and not line.startswith("emu"):
+                elif line:                                  # incl. "emu: 11 numbers expected" (a garbled line)
                     print(f"site1 STM32: {line}", flush=True)
 
     def send(self, line: str) -> None:
         with self.wlock:
             try:
                 self.ser.write((line + "\n").encode("ascii", "replace"))
-            except Exception:  # noqa: BLE001
-                pass
+                if getattr(self, "write_failed", False):
+                    print("site1: ST-Link port writable again", flush=True)
+                self.write_failed = False
+            except Exception as e:  # noqa: BLE001 - board unplugged / reflashed: said once, retried
+                if not getattr(self, "write_failed", False):
+                    print(f"site1: cannot write to the ST-Link port ({e}): the board gets no twin data", flush=True)
+                self.write_failed = True
 
     def sample(self, now_ms: int, s: dict) -> dict:
         h, t, mo = s["heater_1"], s["tank_hot_1"], s["meter_out_1"]

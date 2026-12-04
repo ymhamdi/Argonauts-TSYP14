@@ -343,6 +343,31 @@ static void commands(uint32_t now)
             strncpy(note_text, end, sizeof note_text - 1);
             note_text[sizeof note_text - 1] = 0;
             note_until = now + (uint32_t)(secs > 0 && secs < 600 ? secs : 5) * 1000u;
+        } else if (!strcmp(cmd_buf, "adc")) {
+#if ARGO_NODE == 1
+            /* leak sensor wiring check: the A1 voltage with and without the discharge pull-down, and the
+             * digital level with each pull. A driven node reads the same both ways; a floating one
+             * (sensor not on A1, or not powered) follows the pull. */
+            uint32_t pin = arduino_pin(NODE1_LEAK_ADC);
+            double v_pd = read_leak_v();
+            pinMode(pin, INPUT_ANALOG);
+            double v_an = analogRead(pin) * 3.3 / 4095.0;
+            pinMode(pin, INPUT_PULLUP);
+            delayMicroseconds(200);
+            int d_pu = digitalRead(pin);
+            pinMode(pin, INPUT_PULLDOWN);
+            delayMicroseconds(200);
+            int d_pd = digitalRead(pin);
+            Log.print("adc: A1 ");
+            Log.print(v_pd, 3);
+            Log.print(" V (pull-down + ADC), ");
+            Log.print(v_an, 3);
+            Log.print(" V (ADC only), digital ");
+            Log.print(d_pu);
+            Log.print(" with pull-up, ");
+            Log.print(d_pd);
+            Log.println(" with pull-down");
+#endif
         } else if (!strcmp(cmd_buf, "lcd")) {
 #if ARGO_NODE == 1
             lcd_dump(Log);
@@ -395,7 +420,7 @@ static void commands(uint32_t now)
         } else {
             Log.print("unknown command '");
             Log.print(cmd_buf);
-            Log.println("' (pumptest | stop | emu ... | sp <idx> <duty> <ttl_s> | note <s> <text> | leak <s> | pulse <n>)");
+            Log.println("' (pumptest | stop | adc | emu ... | sp <idx> <duty> <ttl_s> | note <s> <text> | leak <s> | pulse <n>)");
         }
     }
     if (pumptest_step >= 0 && (uint32_t)(now - pumptest_since) >= PUMPTEST_STEP_MS)
