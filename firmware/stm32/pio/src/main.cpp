@@ -76,8 +76,9 @@ static bool mpu_ok;
 static uint32_t mpu_fail, vib_n, vib_last_ms;
 static double vib_sum[3], vib_sq[3], vib_now = NAN;
 static debounce leak_db;
+static leak_filter leak_f; /* median of 5 + hysteresis (sensors.c) */
 static bool leak_on;
-static double leak_v = NAN;
+static double leak_v = NAN; /* the median: logs and LCD */
 static bme280_reading amb = {NAN, NAN, NAN};
 static uint32_t lcd_page_ms;
 static uint8_t lcd_page;
@@ -428,17 +429,19 @@ static void commands(uint32_t now)
 }
 
 #if ARGO_NODE == 1
-/* the leak sensor every NODE1_LEAK_SAMPLE_MS: debounced, and SAFE (node_app) updated at once when it
- * changes, so the outputs below go off within ~0.5 s of the tray getting wet. The scenario's
- * "leak <s>" (HIL only) is OR-ed with the real sensor: wetting the sensor works in HIL too. */
+/* the leak sensor every NODE1_LEAK_SAMPLE_MS: median of 5 + hysteresis (sensors.c leak_filter), held
+ * NODE1_LEAK_HOLD_MS, and SAFE (node_app) updated at once when it changes, so the outputs below go
+ * off within ~0.7 s of the tray getting wet. The scenario's "leak <s>" (HIL only) is OR-ed with the
+ * real sensor: wetting the sensor works in HIL too. */
 static void leak_sample(uint32_t now)
 {
     if ((uint32_t)(now - leak_sample_ms) < NODE1_LEAK_SAMPLE_MS) return;
     leak_sample_ms = now;
-    leak_v = read_leak_v();
+    bool wet = leak_filter_update(&leak_f, read_leak_v(), NODE1_LEAK_THRESHOLD_V, NODE1_LEAK_CLEAR_V);
+    leak_v = leak_filter_median(&leak_f);
     bool scenario = emu_fresh(now) && (int32_t)(leak_cmd_until - now) > 0;
     bool was = leak_on;
-    leak_on = debounce_update(&leak_db, leak_v > NODE1_LEAK_THRESHOLD_V || scenario, now, NODE1_LEAK_HOLD_MS);
+    leak_on = debounce_update(&leak_db, wet || scenario, now, NODE1_LEAK_HOLD_MS);
     if (leak_on != was && have_m) {
         last_m.leak = leak_on;
         node_app_safe_node1(&app, &last_m); /* SAFE is still decided in node_app only */
@@ -803,14 +806,17 @@ void setup()
     pinMode(arduino_pin(NODE1_CUTOFF_INPUT), INPUT_PULLUP);
 #endif
     mpu_begin();
+    leak_filter_init(&leak_f);
     if (analog_pin(NODE1_LEAK_ADC) >= NUM_ANALOG_INPUTS) Log.println("leak sensor: PA1 has NO ADC channel here: it reads 0 V");
     Log.print("leak sensor: PA1 (A");
     Log.print(analog_pin(NODE1_LEAK_ADC));
     Log.print(") every ");
     Log.print(NODE1_LEAK_SAMPLE_MS);
-    Log.print(" ms, SAFE above ");
+    Log.print(" ms, median of 5, SAFE above ");
     Log.print(NODE1_LEAK_THRESHOLD_V, 2);
-    Log.print(" V for ");
+    Log.print(" V, cleared below ");
+    Log.print(NODE1_LEAK_CLEAR_V, 2);
+    Log.print(" V, each held ");
     Log.print(NODE1_LEAK_HOLD_MS);
     Log.println(" ms; heater: not fitted (duty computed, not driven)");
 #else

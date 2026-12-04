@@ -83,6 +83,7 @@ int main(void)
     CHECK(NODE2_RELAY_PERIOD_MS >= 2 * NODE2_RELAY_MIN_MS && NODE2_RELAY_MIN_MS >= 500);
     /* leak: SAFE within ~0.5 s, but a hold of several samples (noise / a splash is not a leak) */
     CHECK(NODE1_LEAK_THRESHOLD_V > 0.2 && NODE1_LEAK_THRESHOLD_V < 3.3);
+    CHECK(NODE1_LEAK_CLEAR_V > 0.0 && NODE1_LEAK_CLEAR_V < NODE1_LEAK_THRESHOLD_V); /* hysteresis */
     CHECK(NODE1_LEAK_HOLD_MS >= 300 && NODE1_LEAK_HOLD_MS <= 500 && NODE1_LEAK_HOLD_MS >= 4 * NODE1_LEAK_SAMPLE_MS);
     /* pump relay: on the L298N's freed IN1 (D4), never the UART / LED / I2C / leak pins */
     CHECK(NODE1_PUMP_RELAY_PIN == BOARD_PUMP_IN1 && NODE1_PUMP_RELAY_MIN_MS >= 1000);

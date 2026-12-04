@@ -4,6 +4,7 @@
 #include "sensors.h"
 
 #include <math.h>
+#include <string.h>
 
 uint8_t ds_crc8(const uint8_t *p, size_t n)
 {
@@ -60,6 +61,40 @@ bool ina226_calibrate(double r_shunt_ohm, double i_max_a, ina226_cal *out)
 double ina226_power_w(uint16_t power_reg, const ina226_cal *c) { return power_reg * 25.0 * c->current_lsb_a; }
 
 double ina226_bus_v(uint16_t bus_reg) { return bus_reg * 1.25e-3; }
+
+void leak_filter_init(leak_filter *f)
+{
+    memset(f, 0, sizeof *f);
+}
+
+double leak_filter_median(const leak_filter *f)
+{
+    if (!f->n) return NAN;
+    double s[LEAK_MEDIAN_N];
+    memcpy(s, f->v, sizeof s);
+    for (int i = 1; i < f->n; i++) { /* insertion sort, 5 values at most */
+        double x = s[i];
+        int j = i - 1;
+        for (; j >= 0 && s[j] > x; j--) s[j + 1] = s[j];
+        s[j + 1] = x;
+    }
+    return f->n % 2 ? s[f->n / 2] : 0.5 * (s[f->n / 2 - 1] + s[f->n / 2]);
+}
+
+bool leak_filter_update(leak_filter *f, double v, double trip_v, double clear_v)
+{
+    if (!isnan(v)) {
+        f->v[f->next] = v;
+        f->next = (uint8_t)((f->next + 1) % LEAK_MEDIAN_N);
+        if (f->n < LEAK_MEDIAN_N) f->n++;
+    }
+    double m = leak_filter_median(f);
+    if (f->n == LEAK_MEDIAN_N) { /* a full window only: one sample of two at boot is no median */
+        if (m > trip_v) f->wet = true;
+        else if (m < clear_v) f->wet = false;
+    }
+    return f->wet;
+}
 
 bool debounce_update(debounce *d, bool raw, uint32_t now_ms, uint32_t hold_ms)
 {
