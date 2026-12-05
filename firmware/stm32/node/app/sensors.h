@@ -83,6 +83,23 @@ typedef struct {
 /* The stable level: the raw level once it has held for hold_ms ("a few ms", board_config). */
 bool debounce_update(debounce *d, bool raw, uint32_t now_ms, uint32_t hold_ms);
 
+/* ---------------------------------------------------------------- leak sensor (analog) */
+#define LEAK_MEDIAN_N 5
+typedef struct {
+    double v[LEAK_MEDIAN_N]; /* the last samples (V), a ring */
+    uint8_t n, next;         /* how many are in, where the next one goes */
+    bool wet;                /* the hysteresis state */
+} leak_filter;
+
+void leak_filter_init(leak_filter *f);
+/* One ADC sample (V; NAN is skipped). The median of the last LEAK_MEDIAN_N samples (no decision
+ * before the window is full: dry at boot), so one spike can neither trip nor clear: wet once the median is above trip_v, dry
+ * again only once it is below clear_v (< trip_v), unchanged in between. Returns the state;
+ * the board debounces it in time (debounce_update) on both edges. */
+bool leak_filter_update(leak_filter *f, double v, double trip_v, double clear_v);
+/* the median of the samples in (NAN if none): what the logs and the LCD show */
+double leak_filter_median(const leak_filter *f);
+
 #ifdef __cplusplus
 }
 #endif

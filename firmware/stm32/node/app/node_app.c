@@ -55,7 +55,7 @@ void node_app_fill_node2(const ctl_state *s, uint32_t t_ms, const node2_meas *m,
 }
 
 /* SAFE, node 1 (node_app.h): the leak while wet, the overheat latched until node_app_init */
-static void update_safe_node1(node_app *a, const node1_meas *m)
+void node_app_safe_node1(node_app *a, const node1_meas *m)
 {
     double trip_c = a->ctl.cfg.t_safe_trip;
     if (trip_c > 0.0 && isfinite(m->t_top) && m->t_top > trip_c) a->overheat_latched = true;
@@ -68,7 +68,7 @@ size_t node_app_tick_node1(node_app *a, uint32_t now_ms, const node1_meas *m, ui
 {
     ctl_inputs in = {.cutoff_tripped = m->cutoff_tripped, .t_top = m->t_top, .t_drive = NAN, .t_cold = NAN, .flow = NAN};
     ctl_step(&a->ctl, now_ms, &in);
-    update_safe_node1(a, m);
+    node_app_safe_node1(a, m);
     up_tlm_node1 t;
     uint8_t payload[UP_LEN_TLM_NODE1];
     node_app_fill_node1(&a->ctl, now_ms, m, &t);

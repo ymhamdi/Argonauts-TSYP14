@@ -21,7 +21,13 @@ a second; its BME280 and leak sensor stay real) and answers the duties its outpu
 ("hil"), which drive the rig; its real ESP32 signs and publishes over its own WiFi. One rig for
 both nodes, so the pipe meters agree. {"lcd_note": {"id": .., "secs": .., "text": ..}} in the
 control file shows a note on node 1's LCD; {"leak": {"id": .., "secs": ..}} is the scenario's leak
-(while in HIL the board takes its leak input from it, not from its sensor).
+(OR-ed with the board's real leak sensor: wetting the sensor trips SAFE in HIL too).
+
+--hil-pump DUTY (with --hil-site1): node 1 alone, no WiFi (no setpoint reaches its ESP32): the twin
+also sends pump_1's setpoint over the ST-Link port ("sp 2 DUTY 10", once a second), which the
+STM32 takes like one from its ESP32 (remote mode, SAFE still wins). Without it, the board stays in
+boot_safe (pump relay off). Node 1 alone, nothing else needed (no NATS, no gateway, no Hedera):
+    ARGONAUTS_DEV=1 python firmware/tests/sil/virtual_board.py --sites site1 --hil-site1 COM3 --hil-pump 1
 
 --twin: the twin (site3, esp32-03, source "simulated") is published from THIS rig's own twin model
 (sim_nodes.Node), so real and twin start from the same state and only {"twin_offset": ..} (the
@@ -80,9 +86,9 @@ class FirmwarePlant(PlantSim):
         # boot_safe until fwnode says otherwise (duty_boot_safe: heaters 0, pumps 0.3)
         self.fw = {"heater": 0.0, "pump_1": 0.3, "chiller": 0.0, "pump_2": 0.3}
 
-    def _duties(self, rig, role, twin):
+    def _duties(self, rig, role, twin, T_top=None):
         if twin:
-            return super()._duties(rig, role, twin)
+            return super()._duties(rig, role, twin, T_top=T_top)
         return dict(self.fw)
 
 
@@ -266,11 +272,12 @@ class Alarm:
 class HilBoard:
     """site1 = the real node 1 (STM32 + ESP32), its STM32 driven over its ST-Link port."""
 
-    def __init__(self, port: str):
+    def __init__(self, port: str, pump: float | None = None):
         import serial
 
         self.site, self.kid = "site1", KID["site1"]
         self.ser = serial.Serial(port, 115200, timeout=0.2)
+        self.pump_sp = pump                         # --hil-pump: the twin's own pump_1 setpoint (no WiFi)
         self.wlock = threading.Lock()
         self.duty = {"main": 0.0, "pump": 0.3}      # boot_safe until the board answers
         self.mode = None
@@ -366,15 +373,20 @@ class HilBoard:
                             self.leak_v, self.safe = v, "SAFE" in line
                             print(f"site1 STM32: leak sensor {v:.2f} V" + ("  SAFE: all outputs off" if self.safe else ""),
                                   flush=True)
-                elif line and not line.startswith("emu"):
+                elif line:                                  # incl. "emu: 11 numbers expected" (a garbled line)
                     print(f"site1 STM32: {line}", flush=True)
 
     def send(self, line: str) -> None:
         with self.wlock:
             try:
                 self.ser.write((line + "\n").encode("ascii", "replace"))
-            except Exception:  # noqa: BLE001
-                pass
+                if getattr(self, "write_failed", False):
+                    print("site1: ST-Link port writable again", flush=True)
+                self.write_failed = False
+            except Exception as e:  # noqa: BLE001 - board unplugged / reflashed: said once, retried
+                if not getattr(self, "write_failed", False):
+                    print(f"site1: cannot write to the ST-Link port ({e}): the board gets no twin data", flush=True)
+                self.write_failed = True
 
     def sample(self, now_ms: int, s: dict) -> dict:
         h, t, mo = s["heater_1"], s["tank_hot_1"], s["meter_out_1"]
@@ -382,6 +394,8 @@ class HilBoard:
         vals = [h["P_heater"], 1.0 if h["cutoff_tripped"] else 0.0, t["T_top"], t["T_upper"], t["T_lower"],
                 t["T_bot"], flow, mo["T_supply"], mo["T_return"], s["pump_1"]["vib_rms"], s["teg_1"]["V_teg"]]
         self.send("emu " + " ".join(fmt(v) for v in vals))
+        if self.pump_sp is not None:                # after "emu": the board takes "sp" only from a fresh twin
+            self.send(f"sp 2 {self.pump_sp:g} 10")
         return dict(self.duty)
 
     def _ask_lcd(self):
@@ -431,6 +445,8 @@ def main(argv=None) -> int:
     ap.add_argument("--ca", default=env.get("NATS_CA", "infra/nats/certs/ca.pem"))
     ap.add_argument("--keys-dir", type=Path, default=DEFAULT_KEYS_DIR)
     ap.add_argument("--hil-site1", metavar="PORT", help="site1 = the real node 1, its STM32 on this port (HIL)")
+    ap.add_argument("--hil-pump", type=float, metavar="DUTY",
+                    help="with --hil-site1, no WiFi: the twin sends pump_1's setpoint over the ST-Link port (0..1)")
     ap.add_argument("--twin", action="store_true", help="also publish the twin (site3) from this rig")
     a = ap.parse_args(argv)
     if not dev_mode(env):
@@ -440,7 +456,10 @@ def main(argv=None) -> int:
     if a.hil_site1 and "site1" not in sites:
         sites.insert(0, "site1")
     plant = FirmwarePlant(rng=random.Random(), plan=None)
-    boards = [HilBoard(a.hil_site1) if (s == "site1" and a.hil_site1) else Board(s, a, env) for s in sites]
+    if a.hil_pump is not None and not (a.hil_site1 and 0.0 <= a.hil_pump <= 1.0):
+        print("--hil-pump needs --hil-site1 and a duty 0..1", file=sys.stderr)
+        return 2
+    boards = [HilBoard(a.hil_site1, a.hil_pump) if (s == "site1" and a.hil_site1) else Board(s, a, env) for s in sites]
     twin = None
     if a.twin:
         from argosec.siteconfig import device_machines, iter_machines, load_site

@@ -44,12 +44,35 @@ static const board_ds18b20 NODE1_DS18B20[NODE1_DS18B20_COUNT] = {
 #define NODE1_VIB_SAMPLE_MS 5u
 #define NODE1_VIB_ALARM_MS2 3.0              /* yellow LED blinking above it (CHOSEN: pumps run ~1.4) */
 
-/* Leak sensor (analog water sensor) on PA1, Arduino A1 (the TEG is not fitted any more: teg_1 is
- * never sent). Read after a short discharge through the pull-down (a floating input reads dry).
- * Leak = above the threshold for LEAK_HOLD_MS: SAFE (every output off, red LED steady). */
+/* Leak sensor (analog water sensor, S on PA1 = Arduino A1, + on 3V3, - on GND; the TEG is not
+ * fitted any more: teg_1 is never sent). Read after a short discharge through the pull-down (a
+ * floating input reads dry), every NODE1_LEAK_SAMPLE_MS. sensors.c leak_filter: median of the last
+ * 5 samples, wet above THRESHOLD, dry again only below CLEAR (hysteresis); then held for
+ * LEAK_HOLD_MS on both edges: SAFE (every output off, red LED steady) within ~0.7 s of a wet tray,
+ * cleared ~0.7 s after it reads dry. BENCH 4 Dec (3V3 supply): dry 0.02-0.39 V; a finger of water
+ * 0.54-1.11 V. The supply stays 3V3: on 5 V the wet output could exceed what PA1 takes. */
 #define NODE1_LEAK_ADC BOARD_PIN('A', 1)
-#define NODE1_LEAK_THRESHOLD_V 1.0           /* CHOSEN; BENCH: dry / wet readings in the log */
-#define NODE1_LEAK_HOLD_MS 2000u
+#define NODE1_LEAK_THRESHOLD_V 0.6           /* CHOSEN: above the dry maximum, below a finger of water */
+#define NODE1_LEAK_CLEAR_V 0.4               /* CHOSEN: SAFE clears below it */
+#define NODE1_LEAK_HOLD_MS 400u              /* CHOSEN: on both edges */
+#define NODE1_LEAK_SAMPLE_MS 50u
+
+/* Pump 1 through a relay instead of the L298N (NODE1_PUMP_RELAY 1, env node1_relay): on/off, no
+ * PWM. 4-relay module SRD-05VDC-SL-C, CH1 COM->NO switches the pump's 12 V. IN1 on PB5 (D4, the
+ * L298N's old IN1, 5 V tolerant). Active-LOW module: the pin is open-drain, OFF = released (the
+ * module's own pull-up to its 5 V keeps the relay off, also through a reset or with the Nucleo
+ * unpowered), ON = pulled to GND. Active-HIGH (NODE1_PUMP_RELAY_ACTIVE_LOW 0): push-pull.
+ * The relay is OFF in boot_safe, in SAFE and while T_top is unknown (no probe and no twin): the
+ * platform holds the pump (node_app.pump_held), so the frames report duty 0. Any duty > 0 = on.
+ * NODE1_PUMP_RELAY_MIN_MS: shortest on and off time (anti-chatter); SAFE cuts at once. */
+#ifndef NODE1_PUMP_RELAY
+#define NODE1_PUMP_RELAY 0
+#endif
+#define NODE1_PUMP_RELAY_PIN BOARD_PIN('B', 5)  /* Arduino D4 */
+#ifndef NODE1_PUMP_RELAY_ACTIVE_LOW
+#define NODE1_PUMP_RELAY_ACTIVE_LOW 1
+#endif
+#define NODE1_PUMP_RELAY_MIN_MS 1000u
 
 /* "chauffe" LED (heater status), PA8 = Arduino D7, through 330 Ohm to GND (lit = HIGH). The
  * heater is not fitted: the LED shows the heater duty control.c computes (PWM brightness = duty,

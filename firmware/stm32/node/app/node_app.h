@@ -79,6 +79,11 @@ void node_app_init(node_app *a, const ctl_config *cfg);
 size_t node_app_tick_node1(node_app *a, uint32_t now_ms, const node1_meas *m, uint8_t *out, size_t cap);
 size_t node_app_tick_node2(node_app *a, uint32_t now_ms, const node2_meas *m, uint8_t *out, size_t cap);
 
+/* node 1 SAFE only (force_off / trip from m->leak_fitted, m->leak, m->t_top), without a control step
+ * or a frame: the tick calls it, and the platform may call it between ticks (the leak sensor is
+ * sampled faster than 1 Hz) so the outputs go off as soon as the debounced leak reads wet. */
+void node_app_safe_node1(node_app *a, const node1_meas *m);
+
 /* bytes received from the ESP32: every valid setpoint frame is applied and answered; the ack
  * frames are written to out. Other frame types are ignored. Returns the bytes written. A
  * setpoint is applied even when its ack does not fit (counted in acks_dropped). */

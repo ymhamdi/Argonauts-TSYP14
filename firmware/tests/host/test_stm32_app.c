@@ -250,11 +250,44 @@ static void test_bme280(void)
     CHECK(isnan(r.t_c) && isnan(r.p_pa));
 }
 
+/* leak sensor: median of 5, trip above 0.6 V, clear below 0.4 V (bench 4 Dec: dry 0.02-0.39 V,
+ * a finger of water 0.54-1.11 V on 3V3) */
+static void test_leak_filter(void)
+{
+    leak_filter f;
+    leak_filter_init(&f);
+    CHECK(isnan(leak_filter_median(&f)));
+    for (int i = 0; i < 5; i++) CHECK(!leak_filter_update(&f, 0.3, 0.6, 0.4)); /* dry */
+    CHECK(!leak_filter_update(&f, 3.3, 0.6, 0.4));                             /* one spike: no trip */
+    for (int i = 0; i < 5; i++) CHECK(!leak_filter_update(&f, 0.3, 0.6, 0.4)); /* spike out of the window */
+    CHECK(!leak_filter_update(&f, 0.9, 0.6, 0.4));                             /* 2 wet of 5: median dry */
+    CHECK(!leak_filter_update(&f, 0.9, 0.6, 0.4));
+    CHECK(leak_filter_update(&f, 0.9, 0.6, 0.4));                              /* 3 wet: median 0.9 */
+    CHECK(fabs(leak_filter_median(&f) - 0.9) < 1e-9);
+    CHECK(leak_filter_update(&f, 0.0, 0.6, 0.4));                              /* one dip: still wet */
+    for (int i = 0; i < 5; i++) CHECK(leak_filter_update(&f, 0.5, 0.6, 0.4)); /* 0.5: between, held */
+    for (int i = 0; i < 2; i++) CHECK(leak_filter_update(&f, 0.35, 0.6, 0.4));
+    CHECK(!leak_filter_update(&f, 0.35, 0.6, 0.4));                            /* median below 0.4: dry */
+    for (int i = 0; i < 5; i++) CHECK(!leak_filter_update(&f, 0.55, 0.6, 0.4)); /* between: stays dry */
+    CHECK(!leak_filter_update(&f, NAN, 0.6, 0.4));                             /* NAN skipped */
+    CHECK(fabs(leak_filter_median(&f) - 0.55) < 1e-9);
+
+    leak_filter g; /* boot: no decision before 5 samples, even wet ones */
+    leak_filter_init(&g);
+    for (int i = 0; i < 4; i++) CHECK(!leak_filter_update(&g, 1.0, 0.6, 0.4));
+    CHECK(leak_filter_update(&g, 1.0, 0.6, 0.4));
+    leak_filter_init(&g);
+    CHECK(!leak_filter_update(&g, 0.1, 0.6, 0.4));
+    CHECK(!leak_filter_update(&g, 2.0, 0.6, 0.4)); /* a spike at boot: median of 2 = 1.05, no decision */
+    CHECK(fabs(leak_filter_median(&g) - 1.05) < 1e-9);
+}
+
 int main(void)
 {
     test_doc_frames();
     test_ds18b20();
     test_flow_ina_debounce();
+    test_leak_filter();
     test_bme280();
     return test_summary("test_stm32_app");
 }
