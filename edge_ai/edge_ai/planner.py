@@ -183,7 +183,7 @@ def main(argv=None) -> int:
     ap.add_argument("--warmup", type=float, default=30.0, help="seconds of telemetry before the first decision")
     ap.add_argument("--checkpoint", type=Path, default=CHECKPOINT)
     ap.add_argument("--restore", action="store_true", help="start from the checkpoint file if it exists")
-    ap.add_argument("--forecaster", choices=("persistence", "gru"), default=None)
+    ap.add_argument("--forecaster", choices=("persistence", "seasonal_naive", "seasonal_damped", "gru"), default=None)
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO,

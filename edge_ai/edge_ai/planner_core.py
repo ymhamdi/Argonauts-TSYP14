@@ -2,8 +2,10 @@
 
 Used by ``edge_ai.planner`` (NATS, the live stack) and ``edge_ai.harness`` (the stack's
 PlantSim in-process). Stage 3 is pluggable: "persistence" (default; holds the last
-ambients over the horizon) or "gru" (only with a trained checkpoint and torch; not
-available yet: the planner refuses rather than silently falling back).
+ambients over the horizon), "seasonal_naive" / "seasonal_damped" (opt-in, edge_ai.forecast;
+period planner.json ``forecaster_period_s``, persistence until one period of history exists)
+or "gru" (only with a trained checkpoint and torch; not available yet: the planner refuses
+rather than silently falling back).
 """
 
 from __future__ import annotations
@@ -26,13 +28,18 @@ from .tariff import Tariff
 class PersistenceForecaster:
     name = "persistence"
 
-    def ambients(self, est: RigEstimator, H: int) -> tuple[np.ndarray, np.ndarray]:
+    def ambients(self, est: RigEstimator, H: int, t: Optional[float] = None) -> tuple[np.ndarray, np.ndarray]:
         return np.full(H, est.last.get("Ta1", 25.0)), np.full(H, est.last.get("Ta2", 25.0))
 
 
-def make_forecaster(kind: str):
+def make_forecaster(kind: str, cfg: Optional[Mapping[str, Any]] = None, step_s: float = 300.0):
     if kind == "persistence":
         return PersistenceForecaster()
+    if kind in ("seasonal_naive", "seasonal_damped"):     # opt-in (edge_ai.forecast)
+        from .forecast import AmbientForecaster
+        c = cfg or {}
+        return AmbientForecaster(kind, step_s=step_s, period_s=float(c.get("forecaster_period_s", 86400.0)),
+                                 phi=float(c.get("forecaster_phi", 0.98)))
     if kind == "gru":
         raise RuntimeError("forecaster 'gru' needs a trained checkpoint and torch (Phase 3); none exists yet. "
                            "Use 'persistence'.")
@@ -62,7 +69,8 @@ class Planner:
         est_kw = {k: v for k, v in dict(self.cfg.get("estimator") or {}).items() if not k.startswith("_")}
         self.est = RigEstimator(self.spec, self.prior, **est_kw)
         self.mpc = RigMPC(self.spec, self.cfg, self.tariff)
-        self.forecaster = make_forecaster(forecaster or self.cfg.get("forecaster", "persistence"))
+        self.forecaster = make_forecaster(forecaster or self.cfg.get("forecaster", "persistence"), self.cfg,
+                                          self.mpc.dt)
         self.decisions = 0
 
     @property
@@ -70,14 +78,18 @@ class Planner:
         return self.mpc.dt
 
     def ingest(self, vals: Window, t: float):
-        return self.est.update(vals, t)
+        step = self.est.update(vals, t)
+        observe = getattr(self.forecaster, "observe", None)   # seasonal forecasters keep a history
+        if observe is not None:
+            observe(t, self.est)
+        return step
 
     def decide(self, t: float) -> Optional[Decision]:
         """Duties for the four actuators, or None (solver failure / no state: send nothing,
         the keeper keeps the last plan for at most 15 min, then the STM32 falls back)."""
         if self.est.x is None:
             return None
-        Ta1, Ta2 = self.forecaster.ambients(self.est, self.mpc.H)
+        Ta1, Ta2 = self.forecaster.ambients(self.est, self.mpc.H, t)
         plan = self.mpc.solve(self.est.x, self.est.theta, t, Ta1, Ta2, self.est.last.get("T_drive", math.nan),
                               self.est.cutoff, chiller_on=self.est.last.get("chiller_duty", 0.0) > 0)
         if not plan.ok:
@@ -89,8 +101,11 @@ class Planner:
 
     # ------------------------------------------------------------------ checkpoint
     def checkpoint(self) -> dict:
-        return {"v": 1, "kind": "edge_ai.planner", "estimator": self.est.checkpoint(), "decisions": self.decisions,
-                "forecaster": self.forecaster.name}
+        ck = {"v": 1, "kind": "edge_ai.planner", "estimator": self.est.checkpoint(), "decisions": self.decisions,
+              "forecaster": self.forecaster.name}
+        if hasattr(self.forecaster, "checkpoint"):
+            ck["forecaster_state"] = self.forecaster.checkpoint()
+        return ck
 
     def save_checkpoint(self, path: Path | str) -> None:
         p = Path(path)
@@ -102,3 +117,6 @@ class Planner:
     def restore(self, ck: Mapping[str, Any]) -> None:
         self.est.restore(ck["estimator"])
         self.decisions = int(ck.get("decisions", 0))
+        if "forecaster_state" in ck and hasattr(self.forecaster, "restore"):
+            self.forecaster.restore(ck["forecaster_state"])
+
