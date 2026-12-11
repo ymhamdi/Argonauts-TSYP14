@@ -79,6 +79,15 @@ def prepare_contract(rig: str, out: Path) -> Path:
     return dst
 
 
+def _rel(path: Path, out: Path) -> str:
+    """A path for the records without the machine's directories (no user names in results)."""
+    path = Path(path).resolve()
+    for base, pre in ((REPO_ROOT.resolve(), ""), (Path(out).resolve(), "<out>/")):
+        if path.is_relative_to(base):
+            return pre + path.relative_to(base).as_posix()
+    return path.name
+
+
 def t0_of(seed: int, start: str) -> int:
     if start == "fixed":
         return BASE_T0
@@ -146,8 +155,7 @@ def main(argv=None) -> int:
     contract = prepare_contract(a.rig, out)
     meta = {"command": "python edge_ai/bench/run.py " + shlex.join(sys.argv[1:] if argv is None else argv),
             "seeds": seeds, "t0": {s: t0_of(s, a.start) for s in seeds}, "start": a.start, "hours": a.hours,
-            "rig": a.rig, "contract": str(contract.relative_to(REPO_ROOT) if contract.is_relative_to(REPO_ROOT)
-                                          else contract), "contract_sha256": sha256(contract),
+            "rig": a.rig, "contract": _rel(contract, out), "contract_sha256": sha256(contract),
             "contract_source_sha256": sha256(CONTRACT), "scenarios": scenarios, "policies": policies,
             "cfg_over": cfg_over, "workers": a.workers, "label": a.label, "report_only": a.report_only}
     if not a.report_only:
