@@ -3,7 +3,7 @@
 planner.json, forecaster), feeds it the warm-up's 5 s windows from PlantSim (SIMULATED), makes
 one decision, and round-trips the checkpoint. Everything --dry-run does except the NATS I/O.
 
-    .venv/Scripts/python.exe edge_ai/bench/planner_check.py [--cfg '{"estimator": {...}}']
+    .venv/Scripts/python.exe edge_ai/bench/planner_check.py [--settings <json>] [--cfg '{"estimator": {...}}']
 """
 
 from __future__ import annotations
@@ -25,10 +25,11 @@ from edge_ai.rig import CONFIG_DIR, RigSpec, load_json  # noqa: E402
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cfg", default=None, help="JSON object of planner.json overrides")
+    ap.add_argument("--settings", default=None, help="settings file instead of planner.json (planner --settings)")
     ap.add_argument("--warmup", type=float, default=30.0)
     a = ap.parse_args(argv)
     PlantSim, _ = _import_plantsim()
-    cfg = dict(load_json(CONFIG_DIR / "planner.json"))
+    cfg = dict(load_json(a.settings or CONFIG_DIR / "planner.json"))
     cfg.update(json.loads(a.cfg) if a.cfg else {})
     planner = Planner(RigSpec.from_contract(), cfg)          # what planner.main builds (+ overrides)
     t0 = 1794787200

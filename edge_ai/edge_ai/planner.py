@@ -190,6 +190,9 @@ def main(argv=None) -> int:
     ap.add_argument("--checkpoint", type=Path, default=CHECKPOINT)
     ap.add_argument("--restore", action="store_true", help="start from the checkpoint file if it exists")
     ap.add_argument("--forecaster", choices=("persistence", "seasonal_naive", "seasonal_damped", "gru"), default=None)
+    ap.add_argument("--settings", type=Path, default=None,
+                    help="planner settings JSON (default: edge_ai/settings/planner.json); "
+                         "e.g. edge_ai/settings/planner.upgrade.json for the opt-in Phase B profile")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO,
@@ -202,7 +205,10 @@ def main(argv=None) -> int:
     if not env.get("NATS_PASS_PLANNER"):
         print("no NATS_PASS_PLANNER in infra/.env: run python infra/gen_auth.py (and restart NATS)", file=sys.stderr)
         return 1
-    planner = Planner(RigSpec.from_contract(), forecaster=a.forecaster)
+    cfg = json.loads(a.settings.read_text(encoding="utf-8")) if a.settings else None
+    if a.settings:
+        log.info("planner settings from %s", a.settings)
+    planner = Planner(RigSpec.from_contract(), cfg, forecaster=a.forecaster)
     if a.restore and a.checkpoint.exists():
         planner.restore(json.loads(a.checkpoint.read_text(encoding="utf-8")))
         log.info("restored state from %s", a.checkpoint)
