@@ -1,0 +1,33 @@
+{
+  "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-11_baseline/crosscheck_vs_harness --rig contract --start fixed --seed-list 7 --scenarios baseline --policies mpc,fixed --workers 2 --label cross-check vs the harness (contract as is, seed 7, 2026-11-16 00:00)",
+  "seeds": [
+    7
+  ],
+  "t0": {
+    "7": 1794787200
+  },
+  "start": "fixed",
+  "hours": 24.0,
+  "rig": "contract",
+  "contract": "contract\\site.example.json",
+  "contract_sha256": "851868c59d2ee430650ad77d8c3b5c0ce9b8e0553ab592455814ca1c9a5c555c",
+  "contract_source_sha256": "851868c59d2ee430650ad77d8c3b5c0ce9b8e0553ab592455814ca1c9a5c555c",
+  "scenarios": [
+    "baseline"
+  ],
+  "policies": [
+    "mpc",
+    "fixed"
+  ],
+  "cfg_over": {},
+  "workers": 2,
+  "label": "cross-check vs the harness (contract as is, seed 7, 2026-11-16 00:00)",
+  "invocations": [
+    {
+      "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-11_baseline/crosscheck_vs_harness --rig contract --start fixed --seed-list 7 --scenarios baseline --policies mpc,fixed --workers 2 --label cross-check vs the harness (contract as is, seed 7, 2026-11-16 00:00)",
+      "started_utc": "2026-12-11T22:10:30Z",
+      "wall_s": 198.95480300000054,
+      "workers": 2
+    }
+  ]
+}
