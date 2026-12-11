@@ -58,7 +58,9 @@ class Planner:
         self.cfg = dict(cfg or load_json(CONFIG_DIR / "planner.json"))
         self.tariff = tariff or Tariff.load()
         self.prior = prior or RigTheta.from_spec(self.spec)
-        self.est = RigEstimator(self.spec, self.prior)
+        # opt-in estimator settings (planner.json "estimator"; absent = the defaults of RigEstimator)
+        est_kw = {k: v for k, v in dict(self.cfg.get("estimator") or {}).items() if not k.startswith("_")}
+        self.est = RigEstimator(self.spec, self.prior, **est_kw)
         self.mpc = RigMPC(self.spec, self.cfg, self.tariff)
         self.forecaster = make_forecaster(forecaster or self.cfg.get("forecaster", "persistence"))
         self.decisions = 0
