@@ -155,4 +155,6 @@ def summarize(ep: dict, spec: RigSpec) -> dict:
                model_open_loop=_horizon_table(open_loop_errors(ep, spec)), stage3=stage3(ep))
     out["plan_vs_actual"] = _horizon_table(plan_vs_actual(ep, spec)) if ep["policy"] == "mpc" else None
     out["health"] = health(ep)
+    if ep.get("plan_tracking_online") is not None:   # opt-in online metric (vs the KF), next to the offline one (vs truth)
+        out["plan_vs_actual_online"] = ep["plan_tracking_online"]
     return out

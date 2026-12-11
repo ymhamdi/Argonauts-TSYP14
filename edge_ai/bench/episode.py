@@ -272,6 +272,7 @@ def _run(PlantSim, DEMO_PLAN, RM, policy, sc: Scenario, seed, t0, hours, spec, p
             "theta_scale": sc.theta_scale, "period_s": period, "metrics": m, "bands": bands.__dict__,
             "windows": {k: np.asarray(v, float) for k, v in W.items()}, "decisions": D,
             "health": {"enabled": getattr(planner, "health", None) is not None, "alerts": HA},
+            "plan_tracking_online": planner.plan_tracking() if hasattr(planner, "plan_tracking") else None,
             "pump2_duty": pump2_duty_of(spec, cfg), "wall_s": time.perf_counter() - wall0}
 
 

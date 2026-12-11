@@ -80,6 +80,13 @@ class Planner:
         else:
             self.health = None
         self.alerts: list[dict] = []
+        # opt-in online plan-vs-actual (planner.json "plan_tracking": {"enabled": true}); an observer only
+        tcfg = self.cfg.get("plan_tracking")
+        if isinstance(tcfg, Mapping) and tcfg.get("enabled"):
+            from .plan_tracking import PlanTracker
+            self.tracker = PlanTracker(self.spec.ix_cold, self.mpc.dt, tcfg)
+        else:
+            self.tracker = None
 
     @property
     def period_s(self) -> float:
@@ -92,12 +99,18 @@ class Planner:
             observe(t, self.est)
         if self.health is not None:
             self.alerts += self.health.update(t, self.est)
+        if self.tracker is not None:
+            self.tracker.on_window(t, self.est.x)
         return step
 
     def pop_alerts(self) -> list[dict]:
         """Health alerts raised or cleared since the last call (opt-in edge_ai.health)."""
         a, self.alerts = self.alerts, []
         return a
+
+    def plan_tracking(self) -> Optional[dict]:
+        """Online plan-vs-actual per horizon (opt-in edge_ai.plan_tracking), or None when off."""
+        return self.tracker.summary() if self.tracker is not None else None
 
     def decide(self, t: float) -> Optional[Decision]:
         """Duties for the four actuators, or None (solver failure / no state: send nothing,
@@ -110,6 +123,8 @@ class Planner:
         if not plan.ok:
             return None
         self.decisions += 1
+        if self.tracker is not None:
+            self.tracker.on_decision(t, plan.T_pred)
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(t))
         duties = {m: clamp01(v) for m, v in plan.duties.items()}
         return Decision(t, f"mpc-{stamp}", duties, plan, self.est.theta, self.est.x.copy(), plan.notes)
@@ -122,6 +137,8 @@ class Planner:
             ck["forecaster_state"] = self.forecaster.checkpoint()
         if self.health is not None:
             ck["health"] = self.health.checkpoint()
+        if self.tracker is not None:
+            ck["plan_tracking"] = self.tracker.checkpoint()
         return ck
 
     def save_checkpoint(self, path: Path | str) -> None:
@@ -138,3 +155,5 @@ class Planner:
             self.forecaster.restore(ck["forecaster_state"])
         if "health" in ck and self.health is not None:
             self.health.restore(ck["health"])
+        if "plan_tracking" in ck and self.tracker is not None:
+            self.tracker.restore(ck["plan_tracking"])

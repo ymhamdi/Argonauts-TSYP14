@@ -119,6 +119,10 @@ class PlannerService:
         log.info("plan %s duties %s solve %.2f s slack %s rules %s modes %s", d.plan_id,
                  {m: round(v, 3) for m, v in d.duties.items()}, d.plan.solve_time_s, d.plan.slack_K, d.plan.rules,
                  self.modes)
+        pt = self.p.plan_tracking()   # opt-in online plan-vs-actual: logged hourly, not published
+        if pt is not None and self.p.decisions % max(1, round(3600 / self.p.period_s)) == 0:
+            log.info("plan vs actual (vs KF) %s", json.dumps({h: {s: r[s]["rmse"] for s in ("T_top", "T_cold")}
+                                                              for h, r in pt["horizons"].items()}))
         if self.dry_run:
             return
         for m, v in d.duties.items():
