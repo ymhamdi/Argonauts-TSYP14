@@ -105,7 +105,7 @@ def true_theta(rig, RM) -> dict[str, float]:
 # ---------------------------------------------------------------------------- episode
 def run_episode(*, policy: str, scenario: Scenario, seed: int, t0: int, hours: float, spec: RigSpec,
                 plant_index: Mapping[str, Any], cfg: Mapping[str, Any], tariff: Tariff, flat: Tariff,
-                planner_kwargs: Optional[Mapping[str, Any]] = None) -> dict:
+                planner_kwargs: Optional[Mapping[str, Any]] = None, record: bool = False) -> dict:
     """One episode. Returns the harness's control metrics plus the raw ground-truth traces the
     bench metrics are computed from (``edge_ai/bench/metrics.py``)."""
     PlantSim, DEMO_PLAN = _import_plantsim()
@@ -116,13 +116,13 @@ def run_episode(*, policy: str, scenario: Scenario, seed: int, t0: int, hours: f
         RM.ambient = lambda site, t, _o=orig_ambient, _s=scenario.amb_shift_K: _o(site, t) + _s
     try:
         return _run(PlantSim, DEMO_PLAN, RM, policy, scenario, seed, t0, hours, spec, plant_index, dict(cfg),
-                    tariff, flat, dict(planner_kwargs or {}), wall0)
+                    tariff, flat, dict(planner_kwargs or {}), wall0, record)
     finally:
         RM.ambient = orig_ambient
 
 
 def _run(PlantSim, DEMO_PLAN, RM, policy, sc: Scenario, seed, t0, hours, spec, plant_index, cfg, tariff, flat,
-         planner_kwargs, wall0) -> dict:
+         planner_kwargs, wall0, record=False) -> dict:
     bands = Bands.from_config(spec, cfg)
     plant = PlantSim(dict(plant_index), ScaledNoise(seed, sc.noise_scale), t0, plan=None, warm=True)
     p_nominal = plant.rig.p
@@ -133,6 +133,7 @@ def _run(PlantSim, DEMO_PLAN, RM, policy, sc: Scenario, seed, t0, hours, spec, p
     ttl = spec.setpoint_request_stale_s
     vals = plant.window(t0)
     planner.ingest(vals, t0)
+    rec = {"vals0": vals, "vals": []} if record else None
     t = t0
     end = t0 + int(hours * 3600)
     # ---- the harness's metrics (edge_ai.harness.run), unchanged
@@ -152,6 +153,7 @@ def _run(PlantSim, DEMO_PLAN, RM, policy, sc: Scenario, seed, t0, hours, spec, p
     W: dict[str, list] = {k: [] for k in ("t", "truth", "y", "xhat", "nis", "n_meas", "Ta_meas", "Ta_true", "P_heat",
                                           "P_pelt", "flow", "T_drive", "theta", "theta_true")}
     D: list[dict] = []   # one row per decision
+    HA: list[dict] = []  # health alerts (opt-in planner.json "descaling")
     first_request = True
     while t < end:
         if (t - t0) % period == 0:
@@ -193,6 +195,11 @@ def _run(PlantSim, DEMO_PLAN, RM, policy, sc: Scenario, seed, t0, hours, spec, p
             frac = min(max((t - t0) / (sc.fouling_hours * 3600.0), 0.0), 1.0)
             plant.rig.p = replace(p_nominal, UA_drive=p_nominal.UA_drive * (1.0 - (1.0 - sc.ua_drive_end_factor) * frac))
         step = planner.ingest(vals, t)
+        if rec is not None:
+            rec["vals"].append((t, vals))
+        for a in (planner.pop_alerts() if hasattr(planner, "pop_alerts") else ()):
+            HA.append({"t": t, "state": a["state"], "drop_pct": a.get("drop_pct"), "cf": a.get("cleanliness_factor"),
+                       "baseline": a.get("baseline"), "estimate": a.get("estimate")})
         e1 = plant.energy
         dJ = lambda k: e1.get(k, 0.0) - e0.get(k, 0.0)  # noqa: E731
         T = [*reversed(plant.rig.T), plant.rig.T_cold]  # rig_model order is bottom -> top
@@ -261,9 +268,10 @@ def _run(PlantSim, DEMO_PLAN, RM, policy, sc: Scenario, seed, t0, hours, spec, p
                          {"median": None, "p95": None, "max": None, "n": 0, "all": []})
     m["final_theta"] = planner.est.theta.to_dict()
     m["rls_updates"] = planner.est.n_updates
-    return {"policy": policy, "scenario": sc.name, "seed": seed, "t0": t0, "hours": hours,
+    return {**(rec or {}), "policy": policy, "scenario": sc.name, "seed": seed, "t0": t0, "hours": hours,
             "theta_scale": sc.theta_scale, "period_s": period, "metrics": m, "bands": bands.__dict__,
             "windows": {k: np.asarray(v, float) for k, v in W.items()}, "decisions": D,
+            "health": {"enabled": getattr(planner, "health", None) is not None, "alerts": HA},
             "pump2_duty": pump2_duty_of(spec, cfg), "wall_s": time.perf_counter() - wall0}
 
 

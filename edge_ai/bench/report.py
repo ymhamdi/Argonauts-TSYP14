@@ -134,6 +134,15 @@ def aggregate(runs: list[dict]) -> dict:
         g["stage3"] = {"persistence": {h: {v: {m: agg(get(r, f"stage3.persistence.{h}.{v}.{m}") for r in rs)
                                                for m in ("mae", "rmse", "bias")} for v in ("Ta1", "Ta2")}
                                        for h in HZ}}
+        hs = [r.get("health") or {} for r in rs]
+        if any(h.get("enabled") for h in hs):
+            on = [h for h in hs if h.get("enabled")]
+            g["health"] = {"runs": len(on), "runs_with_raise": sum(h["n_raised"] > 0 for h in on),
+                           "raises": sum(h["n_raised"] for h in on), "hours": sum(h["hours"] for h in on),
+                           "first_raise_h": agg(h["first_raise_h"] for h in on),
+                           "true_drop_at_first_raise_pct": agg(next((a["true_drop_pct"] for a in h["alerts"]
+                                                                     if a["state"] == "raised"), None) for h in on),
+                           "delay_after_15pct_h": agg(h["delay_after_15pct_h"] for h in on)}
         res["groups"][f"{sc}|{pol}"] = g
     # paired per seed: the same scenario (physics, noise stream, start time) for both policies
     scen = sorted({sc for sc, _ in by})
@@ -329,6 +338,18 @@ def render_md(S: dict) -> str:
             L.append(f"| {s} | {v} | " + " | ".join(
                 f"MAE {g['stage3']['persistence'][h][v]['mae'].get('mean', math.nan):.3f} / RMSE "
                 f"{g['stage3']['persistence'][h][v]['rmse'].get('mean', math.nan):.3f}" for h in HZ) + " |")
+    hg = {k: g["health"] for k, g in res["groups"].items() if g.get("health")}
+    if hg:
+        L += ["", "## 6. Descaling alert (opt-in health monitor): detection and false alarms", "",
+              "A raise in a scenario without fouling is a false alarm. Delay = first raise minus the time the TRUE "
+              "UA_drive drop reached 15 % (the alert threshold).", "",
+              "| Scenario | Policy | Runs with a raise / runs | Raises per 24 h | First raise h | True drop at raise % "
+              "| Delay after 15 % h |", "|---|---|---|---|---|---|---|"]
+        for k, h in hg.items():
+            s, p = k.split("|")
+            L.append(f"| {s} | {p} | {h['runs_with_raise']} / {h['runs']} | {24 * h['raises'] / h['hours']:.2f} | "
+                     f"{f(h['first_raise_h'], 1, ci=False)} | {f(h['true_drop_at_first_raise_pct'], 1, ci=False)} | "
+                     f"{f(h['delay_after_15pct_h'], 1, ci=False)} |")
     L += ["", "## Files", "", "- `summary.json`: every aggregate (mean, std, 95 % CI, min, median, max and the per-seed "
           "values), provenance, scenario definitions, commands, seeds and start times.",
           "- `runs/<scenario>__<policy>__s<seed>.json`: one episode each (all metrics, the Stage 2 trajectory every 5 min, "

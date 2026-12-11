@@ -104,6 +104,31 @@ def stage3(ep: dict, horizons=HORIZONS_STEPS) -> dict:
                             "Ta_true": true5.round(4).tolist(), "Ta_meas": meas5.round(4).tolist()}}
 
 
+def health(ep: dict) -> dict:
+    """Descaling alerts (opt-in monitor) against the true UA_drive drop since t0."""
+    h = ep.get("health") or {"enabled": False, "alerts": []}
+    if not h["enabled"]:
+        return {"enabled": False}
+    w = ep["windows"]
+    ua = w["theta_true"][:, THETA_KEYS.index("UA_drive")]
+    drop = 1.0 - ua / ua[0]
+    t_h = (w["t"] - ep["t0"]) / 3600.0
+    idx_of = {int(v): i for i, v in enumerate(w["t"])}
+    alerts = []
+    for a in h["alerts"]:
+        i = idx_of.get(int(a["t"]))
+        alerts.append({**a, "t_h": (a["t"] - ep["t0"]) / 3600.0,
+                       "true_drop_pct": float(100 * drop[i]) if i is not None else None})
+    raised = [a for a in alerts if a["state"] == "raised"]
+    cross = np.nonzero(drop >= 0.15)[0]
+    t15 = float(t_h[cross[0]]) if cross.size else None
+    return {"enabled": True, "alerts": alerts, "n_raised": len(raised),
+            "first_raise_h": raised[0]["t_h"] if raised else None,
+            "true_drop_15pct_at_h": t15,
+            "delay_after_15pct_h": (raised[0]["t_h"] - t15) if raised and t15 is not None else None,
+            "hours": float(t_h[-1])}
+
+
 def summarize(ep: dict, spec: RigSpec) -> dict:
     m = ep["metrics"]
     T = m["time_s"]
@@ -129,4 +154,5 @@ def summarize(ep: dict, spec: RigSpec) -> dict:
     out.update(control=control, stage1=stage1(ep, spec), stage2=stage2(ep),
                model_open_loop=_horizon_table(open_loop_errors(ep, spec)), stage3=stage3(ep))
     out["plan_vs_actual"] = _horizon_table(plan_vs_actual(ep, spec)) if ep["policy"] == "mpc" else None
+    out["health"] = health(ep)
     return out
