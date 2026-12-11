@@ -96,3 +96,24 @@ policy's excitation.
 Statistics are the mean ± sample std over seeds, with a 95 % CI of the mean (Student t). Solve
 times are measured with `--workers` episodes in parallel. The uncontended single-run harness is
 the reference for solve time.
+
+6. **Health** (only when `"descaling": {"enabled": true}` is in the planner config). The
+   monitor's alerts against the true `UA_drive` drop: the first alert's time, and its delay
+   after the true drop reaches 15 %. An alert in a scenario without fouling is a false alarm.
+
+## Other tools in this folder
+
+All of them are bench-only and SIMULATED, like the runs.
+
+| Tool | What it does |
+|---|---|
+| `screen.py record` / `screen.py eval` | Records MPC episodes once (every signed 5 s window, about 16 MB per episode), then replays them through candidate estimator settings (`RigEstimator` kwargs) and scores them with the same metrics. This is open loop: the inputs are the recorded ones. The `{}` candidate must reproduce the recorded estimates exactly (`replay_identical`). A setting is only kept after a closed-loop `run.py` matrix. |
+| `forecast_eval.py` | Scores the Stage 3 forecasters (`edge_ai.forecast`: persistence, seasonal naive, seasonal damped) offline on the ambient series stored in a bench run. PlantSim's room is a noise-free 2 h sinusoid, so a seasonal method's score here is an upper bound, not a claim about a real room. |
+| `plots.py` | The slide figures (a)–(e) as PNG + CSV, from a before and an after bench directory. Every figure carries the SIMULATED footnote. |
+| `planner_check.py` | Offline stand-in for `python -m edge_ai.planner --dry-run --once` when there is no NATS: it builds the planner as `planner.main` does, feeds it 30 s of PlantSim windows, decides once and round-trips the checkpoint. |
+| `crosscheck.py` | Compares a harness `summary.json` with a bench run (must print IDENTICAL). |
+
+`run.py`, `screen.py` and `planner_check.py` set `OPENBLAS_NUM_THREADS=1` (and the OMP / MKL
+equivalents) before numpy loads; set it yourself for anything else you run next to them.
+Without it, each worker reserves about 4 GB of commit for OpenBLAS thread buffers, and with six
+or more workers new processes die silently at `import scipy` / `import cvxpy`.
