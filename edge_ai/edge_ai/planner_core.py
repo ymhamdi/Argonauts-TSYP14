@@ -72,6 +72,14 @@ class Planner:
         self.forecaster = make_forecaster(forecaster or self.cfg.get("forecaster", "persistence"), self.cfg,
                                           self.mpc.dt)
         self.decisions = 0
+        # opt-in health monitor (planner.json "descaling": {"enabled": true}); an observer only
+        dcfg = self.cfg.get("descaling")
+        if isinstance(dcfg, Mapping) and dcfg.get("enabled"):
+            from .health import DescalingMonitor
+            self.health = DescalingMonitor(self.spec, dcfg)
+        else:
+            self.health = None
+        self.alerts: list[dict] = []
 
     @property
     def period_s(self) -> float:
@@ -82,7 +90,14 @@ class Planner:
         observe = getattr(self.forecaster, "observe", None)   # seasonal forecasters keep a history
         if observe is not None:
             observe(t, self.est)
+        if self.health is not None:
+            self.alerts += self.health.update(t, self.est)
         return step
+
+    def pop_alerts(self) -> list[dict]:
+        """Health alerts raised or cleared since the last call (opt-in edge_ai.health)."""
+        a, self.alerts = self.alerts, []
+        return a
 
     def decide(self, t: float) -> Optional[Decision]:
         """Duties for the four actuators, or None (solver failure / no state: send nothing,
@@ -105,6 +120,8 @@ class Planner:
               "forecaster": self.forecaster.name}
         if hasattr(self.forecaster, "checkpoint"):
             ck["forecaster_state"] = self.forecaster.checkpoint()
+        if self.health is not None:
+            ck["health"] = self.health.checkpoint()
         return ck
 
     def save_checkpoint(self, path: Path | str) -> None:
@@ -119,4 +136,5 @@ class Planner:
         self.decisions = int(ck.get("decisions", 0))
         if "forecaster_state" in ck and hasattr(self.forecaster, "restore"):
             self.forecaster.restore(ck["forecaster_state"])
-
+        if "health" in ck and self.health is not None:
+            self.health.restore(ck["health"])

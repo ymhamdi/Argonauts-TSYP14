@@ -157,6 +157,8 @@ class PlannerService:
                 w = self.buf.flush()
                 if w:
                     self.p.ingest(*w)
+                    for alert in self.p.pop_alerts():   # opt-in health monitor: logged, not published
+                        log.warning("health alert %s", json.dumps(alert))
                 now = time.time()
                 if now >= next_decision:
                     await self._decide_and_send(nc)
