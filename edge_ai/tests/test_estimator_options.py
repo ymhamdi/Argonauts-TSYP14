@@ -27,10 +27,11 @@ def test_no_estimator_key_is_the_shipped_estimator(design_rig_contract):
 
 def test_estimator_keys_reach_the_estimator(design_rig_contract):
     est = Planner(RigSpec.from_contract(), _cfg(r_temp=1e-4, q_temp=1e-5, drive_exchanger_correction=True,
-                                                lam_cold=1.0, cold_max_trace=2.0)).est
+                                                lam_drive=0.98, lam_cold=1.0, cold_max_trace=2.0)).est
     assert (est.q, est.r, est.drive_corr) == (1e-5, 1e-4, True)
     assert est.rls["cold"].lam == 1.0 and est.rls["cold"].max_trace == 2.0
-    assert est.rls["UA_hot"].lam == 0.995
+    assert est.rls["UA_drive"].lam == 0.98
+    assert est.rls["UA_hot"].lam == 0.995 and est.rls["UA_leg"].lam == 0.995
 
 
 def _ua_drive_after(hours: float, **est) -> float:

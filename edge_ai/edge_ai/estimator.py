@@ -64,13 +64,15 @@ class _Acc:
 class RigEstimator:
     def __init__(self, spec: RigSpec, prior: RigTheta, *, lam: float = 0.995, window_s: float = 60.0,
                  q_temp: float = 2e-4, r_temp: float = 0.05 ** 2, P0: float = 1.0,
-                 drive_exchanger_correction: bool = False, lam_cold: Optional[float] = None,
-                 cold_max_trace: float = 1e3):
+                 drive_exchanger_correction: bool = False, lam_drive: Optional[float] = None,
+                 lam_cold: Optional[float] = None, cold_max_trace: float = 1e3):
         """Defaults = the 16 Nov planner. Opt-in (planner.json "estimator", see README):
         ``drive_exchanger_correction`` regresses UA_drive with the exchanger's own law
         (rig_model.Rig.loop: Q = UA (T_drive - T_amb2) / (1 + UA / 2G), i.e. Q = UA (T_drive -
         T_amb2 - Q / 2G)) instead of Q = UA (T_drive - T_amb2), whose estimate is the effective
         UA / (1 + UA / 2G) (-3.7 % at 1.2 L/min) that the model then divides by (1 + UA / 2G) again;
+        ``lam_drive``: forgetting factor of the UA_drive RLS (default: ``lam``), so it can follow
+        fouling faster than the other parameters;
         ``lam_cold`` / ``cold_max_trace``: forgetting factor and covariance bound of the cold-tank
         RLS (default: ``lam`` and 1e3)."""
         self.spec, self.prior = spec, prior
@@ -89,7 +91,7 @@ class RigEstimator:
         self.prev_win: Optional[dict] = None
         self.rls = {
             "UA_hot": RLS([prior.UA_hot], [[1.0]], lam, max_trace=1e3),
-            "UA_drive": RLS([prior.UA_drive], [[10.0]], lam, max_trace=1e3),
+            "UA_drive": RLS([prior.UA_drive], [[10.0]], lam if lam_drive is None else lam_drive, max_trace=1e3),
             "UA_leg": RLS([prior.UA_leg], [[0.1]], lam, max_trace=1e3),
             "cold": RLS([prior.UA_cold_eff, prior.eta0, prior.eta_slope], np.diag([0.5, 0.5, 1e-3]),
                         lam if lam_cold is None else lam_cold, max_trace=cold_max_trace),
