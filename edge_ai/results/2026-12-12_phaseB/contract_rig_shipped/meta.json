@@ -1,0 +1,52 @@
+{
+  "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-12_phaseB/contract_rig_shipped --rig contract --scenarios ambient_plus5K,ambient_minus5K,fouling_UAdrive_-30pct --policies mpc --workers 8 --label 'shipped planner on today'\"'\"'s contract as is (prototype sizes): reference for the B5 robustness check'",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "t0": {
+    "1": 1794841800,
+    "2": 1794846900,
+    "3": 1794818100,
+    "4": 1794861300,
+    "5": 1794868800,
+    "6": 1794823500,
+    "7": 1794826500,
+    "8": 1794809400,
+    "9": 1794836100,
+    "10": 1794871800
+  },
+  "start": "random",
+  "hours": 24.0,
+  "rig": "contract",
+  "contract": "contract/site.example.json",
+  "contract_sha256": "851868c59d2ee430650ad77d8c3b5c0ce9b8e0553ab592455814ca1c9a5c555c",
+  "contract_source_sha256": "851868c59d2ee430650ad77d8c3b5c0ce9b8e0553ab592455814ca1c9a5c555c",
+  "scenarios": [
+    "ambient_plus5K",
+    "ambient_minus5K",
+    "fouling_UAdrive_-30pct"
+  ],
+  "policies": [
+    "mpc"
+  ],
+  "cfg_over": {},
+  "workers": 8,
+  "label": "shipped planner on today's contract as is (prototype sizes): reference for the B5 robustness check",
+  "invocations": [
+    {
+      "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-12_phaseB/contract_rig_shipped --rig contract --scenarios ambient_plus5K,ambient_minus5K,fouling_UAdrive_-30pct --policies mpc --workers 8 --label 'shipped planner on today'\"'\"'s contract as is (prototype sizes): reference for the B5 robustness check'",
+      "started_utc": "2026-12-12T02:16:12Z",
+      "wall_s": 2429.850715099994,
+      "workers": 8
+    }
+  ]
+}

@@ -6,7 +6,7 @@ NIS/dof, Stage 2 mean |error| over the last 6 h, open-loop and plan-vs-actual T_
 RMSE at 1 h and 3 h, and the median solve time. Each is given as a mean over seeds, with the
 range of the per-seed differences.
 
-    python edge_ai/bench/compare.py <reference dir> <candidate dir> [--policy mpc] [--out compare.json]
+    python edge_ai/bench/compare.py <reference dir[,dir...]> <candidate dir> [--policy mpc] [--out compare.json]
 """
 
 from __future__ import annotations
@@ -56,9 +56,12 @@ def _flat(r: dict) -> dict[str, float]:
 
 
 def compare(ref: Path, cand: Path, policy: str = "mpc") -> dict:
-    A, B = _runs(ref, policy), _runs(cand, policy)
+    # a reference may be several directories joined by "," (e.g. a baseline plus extra scenarios)
+    A = {k: v for d in str(ref).split(",") for k, v in _runs(Path(d), policy).items()}
+    B = _runs(cand, policy)
     keys = sorted(set(A) & set(B))
-    out: dict = {"reference": str(ref.as_posix()), "candidate": str(cand.as_posix()), "policy": policy,
+    out: dict = {"reference": ",".join(Path(d).as_posix() for d in str(ref).split(",")), "candidate": str(cand.as_posix()),
+                 "policy": policy,
                  "pairs": len(keys), "scenarios": {}}
     for sc in sorted({k[0] for k in keys}):
         ks = [k for k in keys if k[0] == sc]
