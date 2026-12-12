@@ -117,3 +117,12 @@ python edge_ai/results/2026-12-12_phaseC_mpc/warm_start/solve_time_probe.py
 # tail analysis: needs a recording from edge_ai/bench/screen.py record (see ../2026-12-12_phaseB/screen/README.md)
 python edge_ai/results/2026-12-12_phaseC_mpc/terminal_value/tail_analysis.py <dir>/baseline__mpc__s1.pkl
 ```
+
+## Verification (code at `f6325fe`)
+
+- `verification/harness_diff.txt`: with the shipped defaults the harness reproduces the Phase A
+  harness run (`../2026-12-11_baseline/harness_default/`) exactly: 207 of 207 numeric values
+  identical.
+- `verification/tests.txt`: 452 passed, 26 skipped, 0 failed across the Python suites. Before
+  Phase C it was 446 / 29 / 0; the change is the 3 GRU tests (they need torch, now installed)
+  and the 3 terminal-value tests.

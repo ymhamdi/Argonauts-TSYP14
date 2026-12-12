@@ -1,0 +1,1 @@
+f6325fe Phase C (SIMULATED): MPC terminal value tried, not kept (B6, 70 pairs: energy +-0.02 %, 59/70 bit-identical); warm start measured, not built (HiGHS 0.036 of 0.143 s); docs updated

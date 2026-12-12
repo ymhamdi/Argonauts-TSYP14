@@ -24,7 +24,9 @@ worth.
   - the profile `python -m edge_ai.planner --settings edge_ai/settings/planner.upgrade.json`;
   - or the individual keys.
 - With the defaults, the harness reproduces the Phase A run exactly: 207 of 207 numeric values
-  identical (`bench/harness_diff.py`).
+  identical (`bench/harness_diff.py`). This was re-checked after Phase C, at `f6325fe`, and
+  was again identical (`results/2026-12-12_phaseC_mpc/verification/`).
+- All Python tests pass: 452 passed, 26 skipped, 0 failed.
 - Why the defaults were not switched: see "What the numbers do not show".
 
 ## 1. Measured first (Phase A)
