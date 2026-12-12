@@ -10,11 +10,11 @@ tanks). This is the harness's default rig. The profile is the B5 `--cfg` (`plann
   - `../contract_rig_shipped/` (the other three).
 - Pairs: `compare_vs_shipped.md` / `.json`.
 
-| Scenario | Energy, mean (range over seeds) | Peltier cuts | Time in band hot / cold | max T_top |
+| Scenario | Energy, mean (range over seeds) | Peltier cuts | Time in band hot / cold | max T_top, mean over seeds |
 |---|---|---|---|---|
 | baseline | **−0.02 %** (−0.02, −0.02) | 0 / 0 | 100 / 97.9 % in both | 54.17 → 54.51 °C |
 | ambient −5 K | **+0.21 %** (+0.20, +0.21) | 0 / 0 | 100 / 99.6 % in both | 53.90 → 54.52 °C |
-| ambient +5 K | −0.31 % (−0.31, −0.30) | 0 / 0 | 99.9 / 0 % in both (warm start) | 58.05 in both |
+| ambient +5 K | −0.31 % (−0.31, −0.30) | 0 / 0 | 99.9 / 0 % in both: neither planner brings the cold tank into band at +5 K on this rig (not investigated further) | 58.05 in both |
 | fouling −30 % | −1.10 % (−1.10, −1.09) | 0 / 0 | 100 / 97.9 % in both | 54.60 → 54.56 °C |
 
 - **The model gains are larger here than on the design rig:**
@@ -28,8 +28,8 @@ tanks). This is the harness's default rig. The profile is the B5 `--cfg` (`plann
   - net about 0 in the baseline;
   - +0.21 % at ambient −5 K;
   - a gain only under fouling (−1.10 %, where B1b's tracking matters) and at +5 K (−0.31 %).
-- **Safety unchanged:** 0 Peltier cuts, the same time in band, max T_top under 55 °C apart from
-  the +5 K warm start.
+- **Safety unchanged:** 0 Peltier cuts, the same time in band. Max T_top stays under 55 °C apart
+  from the +5 K start, which is the same in both runs.
 - **Health monitor on this rig:** an alert on 10/10 fouling runs at 17.5 h (5.5 h after the true
   15 % drop). False alarms: 0 in 30 runs.
 - **Conclusion:** on the prototype the upgrade is a model and observability upgrade, not an
