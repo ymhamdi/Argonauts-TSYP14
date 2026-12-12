@@ -16,6 +16,9 @@ It is a cheap filter only. A setting is kept only after a closed-loop bench matr
 # candidates_2.json -> screen_2_lam_drive.json (12 Dec 00:42)
 .venv/Scripts/python.exe edge_ai/bench/screen.py eval --out <dir> --candidates candidates_2.json --workers 10
 
+# candidates_3.json -> screen_3_kf_on_stack.json (12 Dec 00:53): KF R/Q on top of drive + lam_drive 0.95 + lam_cold 0.9995
+.venv/Scripts/python.exe edge_ai/bench/screen.py eval --out <dir> --candidates candidates_3.json --workers 6
+
 # the tables
 .venv/Scripts/python.exe edge_ai/bench/screen_table.py screen_1_kf_cold_drive.json > screen_1_table.txt
 ```
@@ -68,3 +71,10 @@ bit for bit by the record command (fixed seeds, deterministic PlantSim). Sanity 
     (priors ×0.7: max |err| goes from 0.21 K to 0.38 K at q = 2e-6) and when the model lags
     (fouling).
   - Under noise ×2, any fixed R that is right for nominal noise is 4× too small.
+- **KF R / Q on top of the estimator stack** (`screen_3_table.txt`): once the drive lag is fixed,
+  a smaller q no longer hurts the fouling scenario.
+  - R = 1.8e-4, q = 1e-5 lowers the RMSE in all 5 scenarios: baseline 7.50 → 6.88 mK, fouling
+    7.50 → 6.89 mK, noise ×2 13.57 → 12.19 mK. NIS/dof is 0.75 in the baseline and fouling.
+  - The worst error with priors ×0.7 goes from 0.21 to 0.24 K.
+  - R = 4e-4 gives a lower RMSE but NIS/dof 0.38, so it was not taken.
+  - Taken to the closed loop as B3.
