@@ -172,6 +172,12 @@ def fig_e(before: Path, after: Path, out: Path, note: str):
             y = [np.mean([r[key][h]["T_top"]["rmse"] for r in rs.values()]) for h in HZ]
             ax.plot(x, y, color=c, marker="o", markersize=8, label=lab)
             rows += [[key, lab, h, round(v, 4)] for h, v in zip(HZ, y)]
+        if key == "plan_vs_actual" and ma and all(r.get("plan_vs_actual_online") for r in ma.values()):
+            # the opt-in online metric (edge_ai.plan_tracking): the same plan, scored against the KF estimate
+            y = [np.mean([r["plan_vs_actual_online"]["horizons"][h]["T_top"]["rmse"] for r in ma.values()]) for h in HZ]
+            ax.plot(x, y, color=C3, marker="s", markersize=7, linestyle="--", label="upgrade, online (vs KF)")
+            rows += [["plan_vs_actual_online", "upgrade", h, round(v, 4)] for h, v in zip(HZ, y)]
+            ax.legend(loc="upper left")
         ax.set_xticks(x, HZ_LABEL)
         ax.set_title(title)
         ax.set_xlabel("horizon")

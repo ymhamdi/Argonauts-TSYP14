@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -47,6 +48,10 @@ def _flat(r: dict) -> dict[str, float]:
         for h in ("60min", "180min"):
             for v in ("T_top", "T_cold"):
                 f[f"{name}_{v}_{h}_rmse_K"] = tab[h][v]["rmse"]
+    on = r.get("plan_vs_actual_online")   # opt-in online metric (vs the KF), when the run had it on
+    if on:
+        for h in ("60min", "180min"):
+            f[f"online_T_top_{h}_rmse_K"] = on["horizons"][h]["T_top"]["rmse"]
     return f
 
 
@@ -59,7 +64,7 @@ def compare(ref: Path, cand: Path, policy: str = "mpc") -> dict:
         ks = [k for k in keys if k[0] == sc]
         fa, fb = [_flat(A[k]) for k in ks], [_flat(B[k]) for k in ks]
         row = {"seeds": [k[1] for k in ks]}
-        for m in fa[0]:
+        for m in sorted(set().union(*fa, *fb), key=lambda k: list(fb[0]).index(k) if k in fb[0] else -1):
             a = np.array([x.get(m, np.nan) for x in fa], float)
             b = np.array([x.get(m, np.nan) for x in fb], float)
             d = b - a
@@ -80,7 +85,9 @@ def render(c: dict) -> str:
             ("rls_mae6h_pct_UA_drive", "UA_drive err %", ".2f"), ("rls_mae6h_pct_eta0", "eta0 err %", ".2f"),
             ("open_loop_T_top_60min_rmse_K", "OL T_top 1h K", ".3f"), ("open_loop_T_cold_60min_rmse_K", "OL T_cold 1h K", ".3f"),
             ("plan_vs_actual_T_top_60min_rmse_K", "PvA T_top 1h K", ".3f"),
-            ("plan_vs_actual_T_top_180min_rmse_K", "PvA T_top 3h K", ".3f")]
+            ("plan_vs_actual_T_top_180min_rmse_K", "PvA T_top 3h K", ".3f"),
+            ("online_T_top_60min_rmse_K", "online PvA T_top 1h K", ".3f"),
+            ("online_T_top_180min_rmse_K", "online PvA T_top 3h K", ".3f")]
     for sc, row in c["scenarios"].items():
         e = row["energy_pct"]
         L.append(f"## {sc} (seeds {row['seeds'][0]}..{row['seeds'][-1]}, n={len(row['seeds'])}): "
@@ -103,6 +110,7 @@ def main(argv=None) -> int:
     ap.add_argument("--policy", default="mpc")
     ap.add_argument("--out", default=None, help="write the JSON here and the markdown next to it (.md)")
     a = ap.parse_args(argv)
+    warnings.simplefilter("ignore", RuntimeWarning)   # all-nan metrics (only one side has them) print as nan
     c = compare(Path(a.reference), Path(a.candidate), a.policy)
     md = render(c)
     if a.out:
