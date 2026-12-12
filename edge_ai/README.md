@@ -79,7 +79,7 @@ uv pip install --python .venv/Scripts/python.exe --reinstall-package torch "torc
 cd edge_ai && ../.venv/Scripts/python.exe -m pytest -q
 ```
 
-`train_gru` trains on **simulator data** (rig_model under thermostats), not on rig telemetry. `--device cuda` stops with an error if no GPU is usable; it never falls back to the CPU silently (`--device auto` does). Checkpoints are saved with CPU tensors, so a GPU-trained model loads anywhere. The planner still runs Stage 3 on persistence until the GRU is wired in and trained on recorded telemetry.
+`train_gru` trains on **simulator data** (rig_model under thermostats), not on rig telemetry. `--device cuda` stops with an error if no GPU is usable; it never falls back to the CPU silently (`--device auto` does). Checkpoints are saved with CPU tensors, so a GPU-trained model loads anywhere. The planner still runs Stage 3 on persistence until the GRU is wired in and trained on recorded telemetry. A 12 Dec GPU training, 3 seeds, is in `results/2026-12-12_phaseC_gru/`: on held-out simulator data its error is about a fifth of persistence's.
 
 Run the commands from the repo root as shown.
 
@@ -131,6 +131,14 @@ The other six scenarios:
   - The descaling monitor raises its alert 5.5 h after a simulated 15 % fouling drop. It gave
     0 false alarms in 1,440 simulated hours.
   - The online plan-vs-actual agrees with the truth-based value within 0.004 K at 1 h and 3 h.
+- **Tried, not kept** (`results/2026-12-12_phaseC_mpc/`):
+  - An MPC terminal value (opt-in `terminal_value`, off). On 70 pairs on top of the profile:
+    energy ±0.02 % at worst; 59 of 70 episodes bit-identical.
+  - A solver warm start. HiGHS is 0.036 s of a 0.14 s solve.
+  - The 3 h plan-vs-actual error is the finite horizon's tail, which is never executed. It is
+    not a model error.
+- **The Stage 3 GRU is trained** on the GPU (simulator data) but not wired in:
+  `results/2026-12-12_phaseC_gru/`.
 
 ## Open questions
 

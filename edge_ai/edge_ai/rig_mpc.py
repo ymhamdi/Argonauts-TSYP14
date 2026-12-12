@@ -148,9 +148,12 @@ class RigMPC:
 
         Without it the last steps of every plan coast: nothing values the end state, so the
         plan lets T_cold drift up toward cold_hi and the hot tank cool in the last steps
-        (shipped settings, PlantSim baseline episode, mean over decisions: T_cold +0.12 K,
-        T_top -0.07 K at 3 h while the executed trajectory stays flat; SIMULATED). Replanning
-        never executes that tail, but it is what the 3 h plan-vs-actual error measures.
+        (shipped settings, PlantSim baseline episode, mean over decisions: T_cold +0.12 K at
+        3 h, T_top down 0.07 K over the last 3 steps, while the executed trajectory stays flat;
+        SIMULATED). Replanning never executes that tail, but it is what the 3 h plan-vs-actual
+        error measures. Bench B6 (70 pairs, results/2026-12-12_phaseC_mpc/): with "min" the
+        closed loop is unchanged (energy within +-0.02 %, 59 of 70 episodes bit-identical), so
+        it is not in the upgrade profile.
 
         cost = weight * p_ref * [ sum_i C_hot/n * (x0_i - X_i,H)            hot layers, heater J
                                   + J_cold * (X_cold,H - x0_cold) ] / cost_ref   Peltier J

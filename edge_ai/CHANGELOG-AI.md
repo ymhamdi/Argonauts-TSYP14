@@ -12,7 +12,10 @@ worth.
 - Every number comes from a run whose command, seeds and start times are saved next to it:
   - `results/2026-12-11_baseline/`: Phase A, the planner as pitched;
   - `results/2026-12-12_phaseB/`: every change, one at a time;
-  - `results/2026-12-11_upgrade/`: before / after, with figures.
+  - `results/2026-12-11_upgrade/`: before / after, with figures;
+  - `results/2026-12-12_phaseC_mpc/`: the MPC terminal value and warm start (tried, not kept);
+  - `results/2026-12-12_phaseC_gru/`: the GRU, trained on the GPU on the rig model's simulator
+    data (not PlantSim).
 
 ## Defaults: unchanged
 
@@ -159,17 +162,40 @@ only when every scenario agrees.
   - KF R = 4e-4: lower RMSE than the chosen setting but inconsistent (NIS/dof 0.38).
   - KF q ≤ 5e-6: lower RMSE, but the worst error with priors ×0.7 rose from 0.21 K to
     0.30–0.56 K.
-- **MPC terminal cost and warm start: not done.**
-  - The 3 h error is the plan's own tail. Without a terminal cost the last steps coast, but they
-    are never executed: the plan is redone every 5 min.
-  - The 17 Nov Stage 3 branch showed that a 24 h horizon gives the same heater plan as 3 h, so
-    the tail does not reach the step that is sent.
-  - The solve already takes 0.5 s of a 300 s period.
-- **GRU: not trained.**
-  - torch is not installed on this machine (a 2.5 GB CUDA build).
-  - On PlantSim's 2 h sinusoid a seasonal-naive forecast already scores 0.002 K, so a GRU could
-    not show a measurable gain here.
-  - It needs recorded rig telemetry to mean anything.
+- **MPC terminal value: tried, not kept** (`results/2026-12-12_phaseC_mpc/`, opt-in
+  `"terminal_value": {"enabled": true}`, off by default).
+  - Why it was tried: the 3 h error is the plan's own tail. With nothing valuing the end state,
+    the last steps use up stored heat and cold, but they are never executed: the plan is redone
+    every 5 min.
+  - What it does: charges the plan for the stored energy it uses up by the horizon end, at the
+    horizon's lowest price.
+  - B6, 70 pairs on top of the profile:
+    - energy ±0.00 % in every scenario (worst seed ±0.02 %);
+    - 59 of 70 episodes bit-identical;
+    - safety and every model metric identical, including the 3 h error.
+  - Pricing at the mean instead: energy unchanged (3 seeds). The 3 h error rises from 0.39 to
+    1.85 K, because the tail now stores energy for after the horizon.
+  - So the step that is sent does not depend on the tail. The 17 Nov Stage 3 branch found the
+    same with a 24 h horizon.
+- **MPC warm start: measured, not built.**
+  - HiGHS is 0.036 s of a 0.143 s solve; the rest is cvxpy compilation.
+  - A whole decision takes at most 3.9 s, or 1.3 % of its period, even with 10 episodes running
+    in parallel.
+  - cvxpy reuses a solution only within the same problem object, and the MPC rebuilds its
+    problem every decision.
+- **Stage 3 GRU: trained on the GPU, not wired in** (`results/2026-12-12_phaseC_gru/`).
+  **Trained on simulator data**: the rig model under on/off thermostats, 24 days, 15-min steps.
+  - The setup: torch 2.14.1 + CUDA 13.0 on the laptop GPU; 40 epochs in 1.8–2.0 s; 3 seeds;
+    each scored on 3 held-out days from another seed.
+  - It forecasts the tank states. Its RMSE is 0.10–0.19 K up to 2 h ahead, about a fifth of
+    persistence's (0.38–0.97 K; ratio 0.17–0.23).
+  - Persistence is a weak baseline against a cycling thermostat.
+  - The validation loss was still falling at epoch 40.
+  - The planner does not use it, for two reasons:
+    - it predicts the tanks with its own physical model, so it only forecasts the ambients;
+    - on PlantSim's 2 h sinusoid a seasonal-naive forecast already scores 0.002 K there.
+  - `make_forecaster("gru")` still refuses. The GRU needs recorded rig telemetry to mean
+    anything.
 
 ## What the numbers do not show
 

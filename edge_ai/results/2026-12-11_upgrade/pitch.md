@@ -51,3 +51,13 @@ run you can replay. It is simulated; the rig is next."
    - Now the error is 0.01 K, the margin is a decision instead of an accident, and the 10 seeds
      agree to within 0.03 %.
    - The defaults stay as pitched until the rig confirms the model.
+
+**If asked "Where is the neural network?"**
+
+- The planner is model-based on purpose: a Kalman filter, online parameter estimation and the
+  MPC. Every number it produces can be explained.
+- A GRU forecaster trains on the laptop GPU in 2 s.
+  - On simulator data it forecasts the tanks with about a fifth of persistence's error.
+  - It stays out of the loop until it is trained on rig telemetry.
+- We also tried an MPC terminal cost. It changed nothing over 70 simulated days, so we did not
+  keep it.

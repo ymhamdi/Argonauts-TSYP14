@@ -1,0 +1,55 @@
+{
+  "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-12_phaseC_mpc/screen_mean_price --policies mpc --scenarios baseline --seed-list 1,2,3 --workers 3 --cfg '{\"estimator\": {\"drive_exchanger_correction\": true, \"lam_drive\": 0.95, \"lam_cold\": 0.9995, \"r_temp\": 0.00018, \"q_temp\": 1e-05}, \"drive_floor_margin_K\": 0.0, \"descaling\": {\"enabled\": true}, \"plan_tracking\": {\"enabled\": true}, \"terminal_value\": {\"enabled\": true, \"price\": \"mean\"}}' --label 'screen: B5 + terminal value priced at the horizon MEAN (load-shifting variant), code b81600b'",
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "t0": {
+    "1": 1794841800,
+    "2": 1794846900,
+    "3": 1794818100
+  },
+  "start": "random",
+  "hours": 24.0,
+  "rig": "design-v4",
+  "contract": "edge_ai/results/2026-12-12_phaseC_mpc/screen_mean_price/contract.design-v4.json",
+  "contract_sha256": "5cda953c69c94ec11d7268be1552ebbea59d5f334321ea34393433859771ff0f",
+  "contract_source_sha256": "851868c59d2ee430650ad77d8c3b5c0ce9b8e0553ab592455814ca1c9a5c555c",
+  "scenarios": [
+    "baseline"
+  ],
+  "policies": [
+    "mpc"
+  ],
+  "cfg_over": {
+    "estimator": {
+      "drive_exchanger_correction": true,
+      "lam_drive": 0.95,
+      "lam_cold": 0.9995,
+      "r_temp": 0.00018,
+      "q_temp": 1e-05
+    },
+    "drive_floor_margin_K": 0.0,
+    "descaling": {
+      "enabled": true
+    },
+    "plan_tracking": {
+      "enabled": true
+    },
+    "terminal_value": {
+      "enabled": true,
+      "price": "mean"
+    }
+  },
+  "workers": 3,
+  "label": "screen: B5 + terminal value priced at the horizon MEAN (load-shifting variant), code b81600b",
+  "invocations": [
+    {
+      "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-12_phaseC_mpc/screen_mean_price --policies mpc --scenarios baseline --seed-list 1,2,3 --workers 3 --cfg '{\"estimator\": {\"drive_exchanger_correction\": true, \"lam_drive\": 0.95, \"lam_cold\": 0.9995, \"r_temp\": 0.00018, \"q_temp\": 1e-05}, \"drive_floor_margin_K\": 0.0, \"descaling\": {\"enabled\": true}, \"plan_tracking\": {\"enabled\": true}, \"terminal_value\": {\"enabled\": true, \"price\": \"mean\"}}' --label 'screen: B5 + terminal value priced at the horizon MEAN (load-shifting variant), code b81600b'",
+      "started_utc": "2026-12-12T09:06:56Z",
+      "wall_s": 366.36228630000005,
+      "workers": 3
+    }
+  ]
+}
