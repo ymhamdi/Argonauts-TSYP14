@@ -64,6 +64,11 @@ python scripts/demo.py start --no-planner
 python scripts/demo.py sim
 .venv/Scripts/python.exe -m edge_ai.planner --dry-run      # first: decide and log only
 .venv/Scripts/python.exe -m edge_ai.planner                # then: send setpoint requests
+# opt-in 12 Dec profile (default stays planner.json; evidence: results/2026-12-11_upgrade/, CHANGELOG-AI.md)
+.venv/Scripts/python.exe -m edge_ai.planner --dry-run --settings edge_ai/settings/planner.upgrade.json
+
+# bench: every planner metric over seeds and scenarios, SIMULATED (see bench/README.md)
+.venv/Scripts/python.exe edge_ai/bench/run.py --out edge_ai/results/<date>
 
 # Stage 3 GRU on the GPU (optional; RTX 50xx = compute capability 12.0 needs a CUDA >= 12.8 build of torch).
 # Use ONLY the PyTorch index: with --extra-index-url pypi.org, uv prefers PyPI and installs the CPU-only build.
@@ -74,7 +79,7 @@ uv pip install --python .venv/Scripts/python.exe --reinstall-package torch "torc
 cd edge_ai && ../.venv/Scripts/python.exe -m pytest -q
 ```
 
-`train_gru` trains on **simulator data** (rig_model under thermostats), not on rig telemetry. `--device cuda` stops with an error if no GPU is usable; it never falls back to the CPU silently (`--device auto` does). Checkpoints are saved with CPU tensors, so a GPU-trained model loads anywhere. The planner still runs Stage 3 on persistence until the GRU is wired in and trained on recorded telemetry.
+`train_gru` trains on **simulator data** (rig_model under thermostats), not on rig telemetry. `--device cuda` stops with an error if no GPU is usable; it never falls back to the CPU silently (`--device auto` does). Checkpoints are saved with CPU tensors, so a GPU-trained model loads anywhere. The planner still runs Stage 3 on persistence until the GRU is wired in and trained on recorded telemetry. A 12 Dec GPU training, 3 seeds, is in `results/2026-12-12_phaseC_gru/`: on held-out simulator data its error is about a fifth of persistence's.
 
 Run the commands from the repo root as shown.
 
@@ -95,6 +100,45 @@ Run the commands from the repo root as shown.
 The saving is the same with the flat tariff (−21 %), so it does not come from the placeholder tariff's shape: the MPC runs the hot tank cooler (less loss to the room and the drive exchanger) while keeping both bands. The emulated Q_cold is lower for the same reason (it follows Q_drive); it is a KPI, not an objective. With priors 30 % off, Stage 2 converges and the result is the same.
 
 On the live stack, the gateway/security lead ran the planner when reviewing this branch on 2026-11-16: MPC solved in 3.8 s, the keeper accepted all 4 setpoints, the boards switched to remote with the planner's duties, and the twin mirrored them. **No result here comes from the live NATS stack.**
+
+### Since the 5 Dec pitch (12 Dec, SIMULATED, 10 seeds)
+
+`results/2026-12-11_upgrade/` (`summary.md`, `summary.json`, CSVs, figures (a)–(e)), built from the bench runs in `results/2026-12-11_baseline/` and `results/2026-12-12_phaseB/`. The run conditions:
+
+- PlantSim, design rig, 24 h;
+- seeds 1–10 with a random start slot;
+- every pair has the same seed, start and noise.
+
+The table compares the shipped planner with the opt-in profile `settings/planner.upgrade.json`. **The default is still `planner.json`.** Why, and every step one at a time: `CHANGELOG-AI.md`.
+
+| Baseline scenario | Fixed plan | Thermostat (no AI) | MPC, 5 Dec (default) | MPC, upgrade profile |
+|---|---|---|---|---|
+| Electricity, mean of 10 seeds | 5645 Wh | 5345 Wh | 4463 Wh | **4439 Wh (−0.54 % on every seed)** |
+| MPC vs fixed / vs thermostat, paired | – | – | −20.9 % / −16.5 % | −21.4 % / −16.9 % |
+| Time in band hot / cold; Peltier cut by the STM32 | – | – | 100 / 100 %; 0 | 100 / 100 %; 0 |
+| Kalman filter RMSE; NIS/dof (1 = consistent) | – | – | 9.1 mK; 0.07 | 6.9 mK; 0.75 |
+| UA_drive error, last 6 h | – | – | 3.74 % | 0.04 % |
+| Model T_top error at 1 h: open loop / plan vs actual | – | – | 0.737 / 0.158 K | 0.011 / 0.023 K |
+
+The other six scenarios:
+
+- **Energy:** −0.34 % (ambient −5 K) to −1.10 % (fouling −30 %), lower on every seed.
+- **On today's contract (prototype sizes) there is no energy gain:** −0.02 % in the baseline,
+  +0.21 % at ambient −5 K, −1.10 % under fouling. The model gains are larger there. See
+  `results/2026-12-12_phaseB/b5_contract_rig/`.
+- **Safety:** time in band and the Peltier cut count (0) are unchanged.
+- **Opt-in observers:**
+  - The descaling monitor raises its alert 5.5 h after a simulated 15 % fouling drop. It gave
+    0 false alarms in 1,440 simulated hours.
+  - The online plan-vs-actual agrees with the truth-based value within 0.004 K at 1 h and 3 h.
+- **Tried, not kept** (`results/2026-12-12_phaseC_mpc/`):
+  - An MPC terminal value (opt-in `terminal_value`, off). On 70 pairs on top of the profile:
+    energy ±0.02 % at worst; 59 of 70 episodes bit-identical.
+  - A solver warm start. HiGHS is 0.036 s of a 0.14 s solve.
+  - The 3 h plan-vs-actual error is the finite horizon's tail, which is never executed. It is
+    not a model error.
+- **The Stage 3 GRU is trained** on the GPU (simulator data) but not wired in:
+  `results/2026-12-12_phaseC_gru/`.
 
 ## Open questions
 

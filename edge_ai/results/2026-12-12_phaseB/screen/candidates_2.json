@@ -1,0 +1,10 @@
+{
+ "base": {},
+ "drive": {"drive_exchanger_correction": true},
+ "drive+lamdrive0.99": {"drive_exchanger_correction": true, "lam_drive": 0.99},
+ "drive+lamdrive0.98": {"drive_exchanger_correction": true, "lam_drive": 0.98},
+ "drive+lamdrive0.97": {"drive_exchanger_correction": true, "lam_drive": 0.97},
+ "drive+lamdrive0.95": {"drive_exchanger_correction": true, "lam_drive": 0.95},
+ "drive+lamdrive0.9": {"drive_exchanger_correction": true, "lam_drive": 0.9},
+ "base+lamdrive0.98": {"lam_drive": 0.98}
+}

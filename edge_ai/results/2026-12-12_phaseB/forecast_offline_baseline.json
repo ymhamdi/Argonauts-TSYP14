@@ -1,0 +1,172 @@
+{
+ "period_s": 7200.0,
+ "n_runs": 10,
+ "phi_fitted": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "methods": {
+  "persistence": {
+   "5min": {
+    "rmse": 0.11117790179405419,
+    "mae": 0.09968400763358821,
+    "n": 5240,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.11117787528020413,
+    "rmse_per_seed_std": 8.093555553501436e-05
+   },
+   "15min": {
+    "rmse": 0.3244711188819523,
+    "mae": 0.2906632567049812,
+    "n": 5220,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.3244711106397348,
+    "rmse_per_seed_std": 7.709102121969455e-05
+   },
+   "30min": {
+    "rmse": 0.598806584609186,
+    "mae": 0.5406494573643413,
+    "n": 5160,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.5988065809165048,
+    "rmse_per_seed_std": 7.009837139291908e-05
+   },
+   "60min": {
+    "rmse": 0.8461113984220295,
+    "mae": 0.7639437698412695,
+    "n": 5040,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.846111397327447,
+    "rmse_per_seed_std": 4.5366134265079996e-05
+   },
+   "120min": {
+    "rmse": 0.0018881488950823766,
+    "mae": 0.0015069791666668234,
+    "n": 4800,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.0018871889137240384,
+    "rmse_per_seed_std": 6.345824452069719e-05
+   },
+   "180min": {
+    "rmse": 0.8461063859610296,
+    "mae": 0.7639392982456138,
+    "n": 4560,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.8461063847633822,
+    "rmse_per_seed_std": 4.7453769128025925e-05
+   }
+  },
+  "seasonal_naive": {
+   "5min": {
+    "rmse": 0.0018835330007425715,
+    "mae": 0.0015017366412215414,
+    "n": 5240,
+    "skill_vs_persistence": 0.9830583868705165,
+    "rmse_per_seed_mean": 0.0018826812505530269,
+    "rmse_per_seed_std": 5.970179322085241e-05
+   },
+   "15min": {
+    "rmse": 0.0018838083014138972,
+    "mae": 0.001502279693486756,
+    "n": 5220,
+    "skill_vs_persistence": 0.9941942188632842,
+    "rmse_per_seed_mean": 0.0018830047424324941,
+    "rmse_per_seed_std": 5.799287746158959e-05
+   },
+   "30min": {
+    "rmse": 0.0018836089185763469,
+    "mae": 0.001502267441860631,
+    "n": 5160,
+    "skill_vs_persistence": 0.9968543951135646,
+    "rmse_per_seed_mean": 0.0018828293542144559,
+    "rmse_per_seed_std": 5.7117627642254313e-05
+   },
+   "60min": {
+    "rmse": 0.0018826484216034277,
+    "mae": 0.001502619047619209,
+    "n": 5040,
+    "skill_vs_persistence": 0.9977749402441398,
+    "rmse_per_seed_mean": 0.00188183876603841,
+    "rmse_per_seed_std": 5.81944823741215e-05
+   },
+   "120min": {
+    "rmse": 0.0018881488950823766,
+    "mae": 0.0015069791666668234,
+    "n": 4800,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.0018871889137240384,
+    "rmse_per_seed_std": 6.345824452069719e-05
+   },
+   "180min": {
+    "rmse": 0.0018685221432995635,
+    "mae": 0.001492390350877354,
+    "n": 4560,
+    "skill_vs_persistence": 0.9977916226915399,
+    "rmse_per_seed_mean": 0.0018676744571384542,
+    "rmse_per_seed_std": 5.932136727065798e-05
+   }
+  },
+  "seasonal_damped": {
+   "5min": {
+    "rmse": 0.0018835330007425715,
+    "mae": 0.0015017366412215414,
+    "n": 5240,
+    "skill_vs_persistence": 0.9830583868705165,
+    "rmse_per_seed_mean": 0.0018826812505530269,
+    "rmse_per_seed_std": 5.970179322085241e-05
+   },
+   "15min": {
+    "rmse": 0.0018838083014138972,
+    "mae": 0.001502279693486756,
+    "n": 5220,
+    "skill_vs_persistence": 0.9941942188632842,
+    "rmse_per_seed_mean": 0.0018830047424324941,
+    "rmse_per_seed_std": 5.799287746158959e-05
+   },
+   "30min": {
+    "rmse": 0.0018836089185763469,
+    "mae": 0.001502267441860631,
+    "n": 5160,
+    "skill_vs_persistence": 0.9968543951135646,
+    "rmse_per_seed_mean": 0.0018828293542144559,
+    "rmse_per_seed_std": 5.7117627642254313e-05
+   },
+   "60min": {
+    "rmse": 0.0018826484216034277,
+    "mae": 0.001502619047619209,
+    "n": 5040,
+    "skill_vs_persistence": 0.9977749402441398,
+    "rmse_per_seed_mean": 0.00188183876603841,
+    "rmse_per_seed_std": 5.81944823741215e-05
+   },
+   "120min": {
+    "rmse": 0.0018881488950823766,
+    "mae": 0.0015069791666668234,
+    "n": 4800,
+    "skill_vs_persistence": 0.0,
+    "rmse_per_seed_mean": 0.0018871889137240384,
+    "rmse_per_seed_std": 6.345824452069719e-05
+   },
+   "180min": {
+    "rmse": 0.0018685221432995635,
+    "mae": 0.001492390350877354,
+    "n": 4560,
+    "skill_vs_persistence": 0.9977916226915399,
+    "rmse_per_seed_mean": 0.0018676744571384542,
+    "rmse_per_seed_std": 5.932136727065798e-05
+   }
+  }
+ },
+ "source": "edge_ai\\results\\2026-12-11_baseline",
+ "scenario": "baseline",
+ "policy": "mpc",
+ "label": "SIMULATED (PlantSim ambient = deterministic 2 h sinusoid): an upper bound for seasonal methods"
+}

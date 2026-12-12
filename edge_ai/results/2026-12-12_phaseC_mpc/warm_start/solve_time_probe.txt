@@ -1,0 +1,1 @@
+30 MILP solves (one per pump_1 candidate), per solve: total 0.143 s median, cvxpy compile 0.105 s, HiGHS 0.036 s; HiGHS share 22 %; max HiGHS 0.064 s

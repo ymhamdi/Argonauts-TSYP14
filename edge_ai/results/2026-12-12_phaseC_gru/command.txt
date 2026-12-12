@@ -1,0 +1,4 @@
+# run from edge_ai/ (SIMULATOR data: rig_model under thermostats; train data seed 0, held-out test seed 7)
+OPENBLAS_NUM_THREADS=1 python -m edge_ai.train_gru --days 24 --epochs 40 --device cuda --seed 0 --out results/2026-12-12_phaseC_gru/gru.pt
+# seeds 1 and 2 (same settings; train data seed s, test seed s+7), outputs in seed1/ and seed2/
+for s in 1 2; do OPENBLAS_NUM_THREADS=1 python -m edge_ai.train_gru --days 24 --epochs 40 --device cuda --seed $s --out results/2026-12-12_phaseC_gru/seed$s/gru.pt; done

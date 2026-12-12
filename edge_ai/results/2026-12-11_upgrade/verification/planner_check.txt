@@ -1,0 +1,6 @@
+# python edge_ai/bench/planner_check.py  (stand-in for: python -m edge_ai.planner --dry-run --once; no NATS on this machine)
+OK: contract contract/site.example.json, forecaster persistence, decision mpc-20261116-000030 duties {'heater_1': 0.363, 'pump_1': 0.6, 'chiller_1': 1.0, 'pump_2': 0.6} solve 2.22 s, checkpoint round trip identical
+# python edge_ai/bench/planner_check.py --settings edge_ai/settings/planner.upgrade.json
+OK: contract contract/site.example.json, forecaster persistence, decision mpc-20261116-000030 duties {'heater_1': 0.346, 'pump_1': 0.6, 'chiller_1': 1.0, 'pump_2': 0.6} solve 2.07 s, checkpoint round trip identical
+# python -m edge_ai.planner --dry-run --once
+no NATS_PASS_PLANNER in infra/.env: run python infra/gen_auth.py (and restart NATS)

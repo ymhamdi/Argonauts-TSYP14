@@ -1,0 +1,23 @@
+{
+  "harness": "edge_ai/results/2026-12-11_baseline/harness_default/summary.json",
+  "bench": "edge_ai/results/2026-12-11_baseline/crosscheck_vs_harness",
+  "policies": {
+    "fixed": {
+      "compared": 41,
+      "differences": [],
+      "solve_n": [
+        0,
+        0
+      ]
+    },
+    "mpc": {
+      "compared": 45,
+      "differences": [],
+      "solve_n": [
+        288,
+        288
+      ]
+    }
+  },
+  "identical": true
+}

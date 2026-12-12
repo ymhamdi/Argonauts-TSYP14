@@ -1,0 +1,33 @@
+{
+  "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-11_baseline/repro_16nov_seed7 --rig design-v4 --start fixed --seed-list 7 --scenarios baseline --policies mpc,fixed --workers 2 --label 16 Nov setting: design rig, seed 7, 2026-11-16 00:00 UTC",
+  "seeds": [
+    7
+  ],
+  "t0": {
+    "7": 1794787200
+  },
+  "start": "fixed",
+  "hours": 24.0,
+  "rig": "design-v4",
+  "contract": "edge_ai\\results\\2026-12-11_baseline\\repro_16nov_seed7\\contract.design-v4.json",
+  "contract_sha256": "5cda953c69c94ec11d7268be1552ebbea59d5f334321ea34393433859771ff0f",
+  "contract_source_sha256": "851868c59d2ee430650ad77d8c3b5c0ce9b8e0553ab592455814ca1c9a5c555c",
+  "scenarios": [
+    "baseline"
+  ],
+  "policies": [
+    "mpc",
+    "fixed"
+  ],
+  "cfg_over": {},
+  "workers": 2,
+  "label": "16 Nov setting: design rig, seed 7, 2026-11-16 00:00 UTC",
+  "invocations": [
+    {
+      "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-11_baseline/repro_16nov_seed7 --rig design-v4 --start fixed --seed-list 7 --scenarios baseline --policies mpc,fixed --workers 2 --label 16 Nov setting: design rig, seed 7, 2026-11-16 00:00 UTC",
+      "started_utc": "2026-12-11T23:02:43Z",
+      "wall_s": 243.94026139999914,
+      "workers": 2
+    }
+  ]
+}

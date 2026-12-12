@@ -63,8 +63,20 @@ class _Acc:
 
 class RigEstimator:
     def __init__(self, spec: RigSpec, prior: RigTheta, *, lam: float = 0.995, window_s: float = 60.0,
-                 q_temp: float = 2e-4, r_temp: float = 0.05 ** 2, P0: float = 1.0):
+                 q_temp: float = 2e-4, r_temp: float = 0.05 ** 2, P0: float = 1.0,
+                 drive_exchanger_correction: bool = False, lam_drive: Optional[float] = None,
+                 lam_cold: Optional[float] = None, cold_max_trace: float = 1e3):
+        """Defaults = the 16 Nov planner. Opt-in (planner.json "estimator", see README):
+        ``drive_exchanger_correction`` regresses UA_drive with the exchanger's own law
+        (rig_model.Rig.loop: Q = UA (T_drive - T_amb2) / (1 + UA / 2G), i.e. Q = UA (T_drive -
+        T_amb2 - Q / 2G)) instead of Q = UA (T_drive - T_amb2), whose estimate is the effective
+        UA / (1 + UA / 2G) (-3.7 % at 1.2 L/min) that the model then divides by (1 + UA / 2G) again;
+        ``lam_drive``: forgetting factor of the UA_drive RLS (default: ``lam``), so it can follow
+        fouling faster than the other parameters;
+        ``lam_cold`` / ``cold_max_trace``: forgetting factor and covariance bound of the cold-tank
+        RLS (default: ``lam`` and 1e3)."""
         self.spec, self.prior = spec, prior
+        self.drive_corr = bool(drive_exchanger_correction)
         self.theta = prior
         self.window_s = window_s
         self.q, self.r = q_temp, r_temp
@@ -79,12 +91,15 @@ class RigEstimator:
         self.prev_win: Optional[dict] = None
         self.rls = {
             "UA_hot": RLS([prior.UA_hot], [[1.0]], lam, max_trace=1e3),
-            "UA_drive": RLS([prior.UA_drive], [[10.0]], lam, max_trace=1e3),
+            "UA_drive": RLS([prior.UA_drive], [[10.0]], lam if lam_drive is None else lam_drive, max_trace=1e3),
             "UA_leg": RLS([prior.UA_leg], [[0.1]], lam, max_trace=1e3),
-            "cold": RLS([prior.UA_cold_eff, prior.eta0, prior.eta_slope], np.diag([0.5, 0.5, 1e-3]), lam,
-                        max_trace=1e3),
+            "cold": RLS([prior.UA_cold_eff, prior.eta0, prior.eta_slope], np.diag([0.5, 0.5, 1e-3]),
+                        lam if lam_cold is None else lam_cold, max_trace=cold_max_trace),
         }
         self.n_updates = {k: 0 for k in self.rls}
+        # the last raw regression pair (t, phi, y) of UA_drive: edge_ai.health (opt-in) tests trends on
+        # these nearly independent pairs, not on the smoothed RLS estimate
+        self.last_obs: dict[str, tuple[float, float, float]] = {}
 
     # ------------------------------------------------------------------ inputs
     def _in(self, name: str, v: float, held: list[str], fallback: float = math.nan) -> float:
@@ -189,7 +204,11 @@ class RigEstimator:
                 self.n_updates["UA_hot"] += 1
         # drive exchanger at node 2
         if hot_steady and G > 1.0 and fin("Q_drive", "T_drive", "Ta2") and mid["T_drive"] - mid["Ta2"] > 3.0:
-            self.rls["UA_drive"].update([mid["T_drive"] - mid["Ta2"]], mid["Q_drive"])
+            phi = mid["T_drive"] - mid["Ta2"]
+            if self.drive_corr:
+                phi -= mid["Q_drive"] / (2.0 * G)
+            self.rls["UA_drive"].update([phi], mid["Q_drive"])
+            self.last_obs["UA_drive"] = (t, phi, mid["Q_drive"])
             self.n_updates["UA_drive"] += 1
         # supply leg of pipe_12
         if hot_steady and G > 1.0 and fin("T_s1", "T_s2", "Ta1"):

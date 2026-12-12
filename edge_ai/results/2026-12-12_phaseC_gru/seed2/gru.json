@@ -1,0 +1,36 @@
+{
+  "data": "SIMULATOR (rig_model thermostat runs), not rig telemetry",
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 5050 Laptop GPU",
+  "torch": "2.14.1+cu130",
+  "cuda": "13.0",
+  "train_steps": 2304,
+  "test_steps": 288,
+  "epochs": 40,
+  "fit_s": 1.97,
+  "val_loss_first_last": [
+    1.8930268287658691,
+    0.009465740993618965
+  ],
+  "rmse_K_per_step_gru": [
+    0.1358,
+    0.1442,
+    0.1696,
+    0.1837,
+    0.1652,
+    0.1879,
+    0.1697,
+    0.1642
+  ],
+  "rmse_K_per_step_persistence": [
+    0.8999,
+    0.3822,
+    0.9045,
+    0.6242,
+    0.8026,
+    0.7463,
+    0.5453,
+    0.8371
+  ],
+  "checkpoint": "results\\2026-12-12_phaseC_gru\\seed2\\gru.pt"
+}

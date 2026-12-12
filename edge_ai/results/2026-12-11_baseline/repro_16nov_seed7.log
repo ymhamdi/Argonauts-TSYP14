@@ -1,0 +1,4 @@
+2 episodes to run (2 workers)
+[1/2] baseline__fixed__s7: 5645 Wh, 24 s (elapsed 26 s)
+[2/2] baseline__mpc__s7: 4463 Wh, 241 s (elapsed 244 s)
+report: edge_ai\results\2026-12-11_baseline\repro_16nov_seed7\summary.md

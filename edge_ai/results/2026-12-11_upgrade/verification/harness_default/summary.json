@@ -1,0 +1,363 @@
+{
+  "provenance": {
+    "track": "PlantSim in-process",
+    "stack_ref": "origin/main",
+    "stack_commit": "4fa21a38cdcc0507023118c42998a47465582a6e",
+    "head_commit": "ff69c81785e583f447b1c2a97118022dc3e2d2b0",
+    "plantsim_files_identical_to_stack": true,
+    "plantsim_files": [
+      "security/tools/sim_nodes.py",
+      "security/tools/rig_model.py"
+    ],
+    "keeper": "EMULATED outside PlantSim (edge_ai.harness.KeeperEmulation)"
+  },
+  "hours": 24.0,
+  "seed": 7,
+  "t0": 1794787200,
+  "t0_utc": "2026-11-16T00:00:00Z",
+  "tariff": "PLACEHOLDER - not a STEG tariff",
+  "flat_tariff": "FLAT reference tariff (1 per kWh) - shows how much of a saving comes only from the tariff's shape",
+  "command": "python -m edge_ai.harness --hours 24 --theta-scale 1.3 --out edge_ai/results/2026-12-11_upgrade/verification/harness_default",
+  "runs": [
+    {
+      "policy": "fixed",
+      "theta_scale": 1.0,
+      "period_s": 300.0,
+      "metrics": {
+        "time_s": 86400.0,
+        "in_band_s": {
+          "hot": 86400.0,
+          "cold": 0.0,
+          "both": 0.0
+        },
+        "max_violation_K": {
+          "hot_hi": 0.0,
+          "hot_lo": 0.0,
+          "cold_hi": 7.066512341618932,
+          "cold_lo": 0.0
+        },
+        "T_top_max": 54.10389746451206,
+        "above_T_max_mpc_s": 0.0,
+        "energy_Wh": {
+          "heater_1": 5183.940000001682,
+          "pump_1": 86.39949999999392,
+          "chiller_1": 81.5981111110735,
+          "pump_2": 86.39949999999392,
+          "total": 5438.3371111127435
+        },
+        "cost": {
+          "tariff": 1.087673711111271,
+          "flat": 5.438337111110768
+        },
+        "Q_cold_emulated_Wh": 3212.2381430555783,
+        "Q_drive_true_Wh": 4589.134747168507,
+        "duty_min": {
+          "heater_1": 0.72,
+          "pump_1": 0.6,
+          "chiller_1": 0.2,
+          "pump_2": 0.6
+        },
+        "duty_max": {
+          "heater_1": 0.72,
+          "pump_1": 0.6,
+          "chiller_1": 0.2,
+          "pump_2": 0.6
+        },
+        "interlock_windows": {
+          "heater_inhibit": 0,
+          "chiller_inhibit": 0,
+          "ksd301_open": 0
+        },
+        "mode_windows": {
+          "esp32-01": {
+            "remote": 17280
+          },
+          "esp32-02": {
+            "remote": 17280
+          },
+          "esp32-03": {
+            "remote": 17280
+          }
+        },
+        "decisions": 288,
+        "decision_failures": 0,
+        "slack_K_max": {},
+        "rules": {
+          "cutoff_forced_heater_off": 0,
+          "chiller_gated_step0": 0,
+          "above_ceiling_heater_off": 0
+        },
+        "keeper_rejected": 0,
+        "duty_mean": {
+          "heater_1": 0.7199999999998312,
+          "pump_1": 0.6000000000001947,
+          "chiller_1": 0.1999999999999449,
+          "pump_2": 0.6000000000001947
+        },
+        "solve_time_s": {
+          "median": null,
+          "p95": null,
+          "max": null,
+          "n": 0
+        },
+        "final_theta": {
+          "UA_hot": 0.49894155976532156,
+          "UA_leg": 0.1898193996315641,
+          "UA_drive": 6.257252704102355,
+          "eta0": 0.6970631478482436,
+          "eta_slope": 0.020000490111595066,
+          "UA_cold_eff": 0.4974299335698661
+        },
+        "rls_updates": {
+          "UA_hot": 1328,
+          "UA_drive": 1328,
+          "UA_leg": 1328,
+          "cold": 1328
+        }
+      },
+      "bands": {
+        "hot_lo": 40.0,
+        "hot_hi": 55.0,
+        "hot_ceiling_plan": 54.5,
+        "cold_lo": 6.0,
+        "cold_hi": 12.0,
+        "gate_T_drive": 46.5,
+        "gate_T_cold": 6.0,
+        "release_T_drive": 46.0,
+        "hold_T_drive": 45.0,
+        "hold_plan_T_drive": 45.5,
+        "drive_floor": 46.8
+      }
+    },
+    {
+      "policy": "mpc",
+      "theta_scale": 1.0,
+      "period_s": 300.0,
+      "metrics": {
+        "time_s": 86400.0,
+        "in_band_s": {
+          "hot": 86400.0,
+          "cold": 84395.0,
+          "both": 84395.0
+        },
+        "max_violation_K": {
+          "hot_hi": 0.0,
+          "hot_lo": 0.0,
+          "cold_hi": 6.903587580116042,
+          "cold_lo": 0.0
+        },
+        "T_top_max": 54.168723032846756,
+        "above_T_max_mpc_s": 0.0,
+        "energy_Wh": {
+          "heater_1": 3980.581627066815,
+          "pump_1": 86.39949999999392,
+          "chiller_1": 292.4426519116635,
+          "pump_2": 86.39949999999392,
+          "total": 4445.823278978466
+        },
+        "cost": {
+          "tariff": 0.8855969977047459,
+          "flat": 4.445823278978528
+        },
+        "Q_cold_emulated_Wh": 2474.5581055554894,
+        "Q_drive_true_Wh": 3535.3607998044386,
+        "duty_min": {
+          "heater_1": 0.3040060821911919,
+          "pump_1": 0.6,
+          "chiller_1": 0.0,
+          "pump_2": 0.6
+        },
+        "duty_max": {
+          "heater_1": 0.9647822976610543,
+          "pump_1": 0.6,
+          "chiller_1": 1.0,
+          "pump_2": 0.6
+        },
+        "interlock_windows": {
+          "heater_inhibit": 0,
+          "chiller_inhibit": 0,
+          "ksd301_open": 0
+        },
+        "mode_windows": {
+          "esp32-01": {
+            "remote": 17280
+          },
+          "esp32-02": {
+            "remote": 17280
+          },
+          "esp32-03": {
+            "remote": 17280
+          }
+        },
+        "decisions": 288,
+        "decision_failures": 0,
+        "slack_K_max": {
+          "hot_lo": 0.0,
+          "drive_lo": 0.0,
+          "cold_hi": 5.586481436909448,
+          "cold_lo": 0.0
+        },
+        "rules": {
+          "cutoff_forced_heater_off": 0,
+          "chiller_gated_step0": 0,
+          "above_ceiling_heater_off": 0
+        },
+        "keeper_rejected": 0,
+        "duty_mean": {
+          "heater_1": 0.5528622511535062,
+          "pump_1": 0.6000000000001947,
+          "chiller_1": 0.716794353813992,
+          "pump_2": 0.6000000000001947
+        },
+        "solve_time_s": {
+          "median": 1.6674156000008225,
+          "p95": 2.7532870550065125,
+          "max": 3.5929478999896673,
+          "n": 288
+        },
+        "final_theta": {
+          "UA_hot": 0.49880064792576445,
+          "UA_leg": 0.18978037337503556,
+          "UA_drive": 6.257116705507623,
+          "eta0": 0.7048421325764263,
+          "eta_slope": 0.01997337337952065,
+          "UA_cold_eff": 0.5053519146555218
+        },
+        "rls_updates": {
+          "UA_hot": 1320,
+          "UA_drive": 1320,
+          "UA_leg": 1320,
+          "cold": 1325
+        }
+      },
+      "bands": {
+        "hot_lo": 40.0,
+        "hot_hi": 55.0,
+        "hot_ceiling_plan": 54.5,
+        "cold_lo": 6.0,
+        "cold_hi": 12.0,
+        "gate_T_drive": 46.5,
+        "gate_T_cold": 6.0,
+        "release_T_drive": 46.0,
+        "hold_T_drive": 45.0,
+        "hold_plan_T_drive": 45.5,
+        "drive_floor": 46.8
+      }
+    },
+    {
+      "policy": "mpc",
+      "theta_scale": 1.3,
+      "period_s": 300.0,
+      "metrics": {
+        "time_s": 86400.0,
+        "in_band_s": {
+          "hot": 86400.0,
+          "cold": 84395.0,
+          "both": 84395.0
+        },
+        "max_violation_K": {
+          "hot_hi": 0.0,
+          "hot_lo": 0.0,
+          "cold_hi": 6.903587580116042,
+          "cold_lo": 0.0
+        },
+        "T_top_max": 54.1690724561741,
+        "above_T_max_mpc_s": 0.0,
+        "energy_Wh": {
+          "heater_1": 3982.793161111524,
+          "pump_1": 86.39949999999392,
+          "chiller_1": 292.45015943634456,
+          "pump_2": 86.39949999999392,
+          "total": 4448.042320547856
+        },
+        "cost": {
+          "tariff": 0.8858213841269159,
+          "flat": 4.448042320547957
+        },
+        "Q_cold_emulated_Wh": 2475.9321722221557,
+        "Q_drive_true_Wh": 3537.310693154756,
+        "duty_min": {
+          "heater_1": 0.30400918016010264,
+          "pump_1": 0.6,
+          "chiller_1": 0.0,
+          "pump_2": 0.6
+        },
+        "duty_max": {
+          "heater_1": 0.964793388035836,
+          "pump_1": 0.6,
+          "chiller_1": 1.0,
+          "pump_2": 0.6
+        },
+        "interlock_windows": {
+          "heater_inhibit": 0,
+          "chiller_inhibit": 0,
+          "ksd301_open": 0
+        },
+        "mode_windows": {
+          "esp32-01": {
+            "remote": 17280
+          },
+          "esp32-02": {
+            "remote": 17280
+          },
+          "esp32-03": {
+            "remote": 17280
+          }
+        },
+        "decisions": 288,
+        "decision_failures": 0,
+        "slack_K_max": {
+          "hot_lo": 0.0,
+          "drive_lo": 0.0,
+          "cold_hi": 5.0316158273388005,
+          "cold_lo": 0.0
+        },
+        "rules": {
+          "cutoff_forced_heater_off": 0,
+          "chiller_gated_step0": 0,
+          "above_ceiling_heater_off": 0
+        },
+        "keeper_rejected": 0,
+        "duty_mean": {
+          "heater_1": 0.5531712988223358,
+          "pump_1": 0.6000000000001947,
+          "chiller_1": 0.7168127546097812,
+          "pump_2": 0.6000000000001947
+        },
+        "solve_time_s": {
+          "median": 1.8891189499918255,
+          "p95": 2.770815189994027,
+          "max": 3.2522663999989163,
+          "n": 288
+        },
+        "final_theta": {
+          "UA_hot": 0.4988093239926645,
+          "UA_leg": 0.18977359398745594,
+          "UA_drive": 6.25711464175191,
+          "eta0": 0.7049143479483537,
+          "eta_slope": 0.01997695847777774,
+          "UA_cold_eff": 0.5053852097376984
+        },
+        "rls_updates": {
+          "UA_hot": 1321,
+          "UA_drive": 1321,
+          "UA_leg": 1321,
+          "cold": 1325
+        }
+      },
+      "bands": {
+        "hot_lo": 40.0,
+        "hot_hi": 55.0,
+        "hot_ceiling_plan": 54.5,
+        "cold_lo": 6.0,
+        "cold_hi": 12.0,
+        "gate_T_drive": 46.5,
+        "gate_T_cold": 6.0,
+        "release_T_drive": 46.0,
+        "hold_T_drive": 45.0,
+        "hold_plan_T_drive": 45.5,
+        "drive_floor": 46.8
+      }
+    }
+  ]
+}

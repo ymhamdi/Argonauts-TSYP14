@@ -119,6 +119,10 @@ class PlannerService:
         log.info("plan %s duties %s solve %.2f s slack %s rules %s modes %s", d.plan_id,
                  {m: round(v, 3) for m, v in d.duties.items()}, d.plan.solve_time_s, d.plan.slack_K, d.plan.rules,
                  self.modes)
+        pt = self.p.plan_tracking()   # opt-in online plan-vs-actual: logged hourly, not published
+        if pt is not None and self.p.decisions % max(1, round(3600 / self.p.period_s)) == 0:
+            log.info("plan vs actual (vs KF) %s", json.dumps({h: {s: r[s]["rmse"] for s in ("T_top", "T_cold")}
+                                                              for h, r in pt["horizons"].items()}))
         if self.dry_run:
             return
         for m, v in d.duties.items():
@@ -157,6 +161,8 @@ class PlannerService:
                 w = self.buf.flush()
                 if w:
                     self.p.ingest(*w)
+                    for alert in self.p.pop_alerts():   # opt-in health monitor: logged, not published
+                        log.warning("health alert %s", json.dumps(alert))
                 now = time.time()
                 if now >= next_decision:
                     await self._decide_and_send(nc)
@@ -183,7 +189,10 @@ def main(argv=None) -> int:
     ap.add_argument("--warmup", type=float, default=30.0, help="seconds of telemetry before the first decision")
     ap.add_argument("--checkpoint", type=Path, default=CHECKPOINT)
     ap.add_argument("--restore", action="store_true", help="start from the checkpoint file if it exists")
-    ap.add_argument("--forecaster", choices=("persistence", "gru"), default=None)
+    ap.add_argument("--forecaster", choices=("persistence", "seasonal_naive", "seasonal_damped", "gru"), default=None)
+    ap.add_argument("--settings", type=Path, default=None,
+                    help="planner settings JSON (default: edge_ai/settings/planner.json); "
+                         "e.g. edge_ai/settings/planner.upgrade.json for the opt-in Phase B profile")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO,
@@ -196,7 +205,10 @@ def main(argv=None) -> int:
     if not env.get("NATS_PASS_PLANNER"):
         print("no NATS_PASS_PLANNER in infra/.env: run python infra/gen_auth.py (and restart NATS)", file=sys.stderr)
         return 1
-    planner = Planner(RigSpec.from_contract(), forecaster=a.forecaster)
+    cfg = json.loads(a.settings.read_text(encoding="utf-8")) if a.settings else None
+    if a.settings:
+        log.info("planner settings from %s", a.settings)
+    planner = Planner(RigSpec.from_contract(), cfg, forecaster=a.forecaster)
     if a.restore and a.checkpoint.exists():
         planner.restore(json.loads(a.checkpoint.read_text(encoding="utf-8")))
         log.info("restored state from %s", a.checkpoint)

@@ -1,0 +1,113 @@
+70 episodes to run (10 workers)
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+[1/70] baseline__mpc__s1: 4439 Wh, 298 s (elapsed 299 s)
+[2/70] baseline__mpc__s10: 4440 Wh, 298 s (elapsed 300 s)
+[3/70] baseline__mpc__s6: 4447 Wh, 299 s (elapsed 300 s)
+[4/70] baseline__mpc__s7: 4438 Wh, 299 s (elapsed 301 s)
+[5/70] baseline__mpc__s9: 4439 Wh, 299 s (elapsed 301 s)
+[6/70] baseline__mpc__s8: 4438 Wh, 299 s (elapsed 301 s)
+[7/70] baseline__mpc__s4: 4438 Wh, 299 s (elapsed 301 s)
+[8/70] baseline__mpc__s5: 4438 Wh, 300 s (elapsed 301 s)
+[9/70] baseline__mpc__s2: 4438 Wh, 300 s (elapsed 301 s)
+[10/70] baseline__mpc__s3: 4439 Wh, 300 s (elapsed 301 s)
+[11/70] ambient_plus5K__mpc__s4: 3831 Wh, 326 s (elapsed 627 s)
+[12/70] ambient_plus5K__mpc__s1: 3831 Wh, 328 s (elapsed 628 s)
+[13/70] ambient_plus5K__mpc__s2: 3831 Wh, 328 s (elapsed 628 s)
+[14/70] ambient_plus5K__mpc__s3: 3831 Wh, 328 s (elapsed 629 s)
+[15/70] ambient_plus5K__mpc__s9: 3832 Wh, 328 s (elapsed 629 s)
+[16/70] ambient_plus5K__mpc__s6: 3847 Wh, 328 s (elapsed 630 s)
+[17/70] ambient_plus5K__mpc__s10: 3833 Wh, 328 s (elapsed 630 s)
+[18/70] ambient_plus5K__mpc__s7: 3831 Wh, 329 s (elapsed 630 s)
+[19/70] ambient_plus5K__mpc__s8: 3831 Wh, 329 s (elapsed 631 s)
+[20/70] ambient_plus5K__mpc__s5: 3831 Wh, 330 s (elapsed 631 s)
+[21/70] ambient_minus5K__mpc__s3: 5142 Wh, 336 s (elapsed 964 s)
+[22/70] ambient_minus5K__mpc__s2: 5141 Wh, 336 s (elapsed 964 s)
+[23/70] ambient_minus5K__mpc__s1: 5142 Wh, 337 s (elapsed 965 s)
+[24/70] ambient_minus5K__mpc__s5: 5142 Wh, 337 s (elapsed 967 s)
+[25/70] ambient_minus5K__mpc__s4: 5141 Wh, 338 s (elapsed 967 s)
+[26/70] ambient_minus5K__mpc__s7: 5144 Wh, 338 s (elapsed 968 s)
+[27/70] ambient_minus5K__mpc__s9: 5142 Wh, 337 s (elapsed 968 s)
+[28/70] ambient_minus5K__mpc__s8: 5141 Wh, 338 s (elapsed 968 s)
+[29/70] ambient_minus5K__mpc__s10: 5142 Wh, 337 s (elapsed 968 s)
+[30/70] ambient_minus5K__mpc__s6: 5150 Wh, 339 s (elapsed 969 s)
+40 episodes to run (10 workers)
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+[1/40] noise_x2__mpc__s1: 4438 Wh, 363 s (elapsed 365 s)
+[2/40] noise_x2__mpc__s4: 4438 Wh, 368 s (elapsed 370 s)
+[3/40] noise_x2__mpc__s5: 4438 Wh, 368 s (elapsed 370 s)
+[4/40] noise_x2__mpc__s7: 4438 Wh, 368 s (elapsed 370 s)
+[5/40] noise_x2__mpc__s2: 4437 Wh, 370 s (elapsed 372 s)
+[6/40] noise_x2__mpc__s8: 4438 Wh, 371 s (elapsed 373 s)
+[7/40] noise_x2__mpc__s9: 4438 Wh, 372 s (elapsed 374 s)
+[8/40] noise_x2__mpc__s10: 4439 Wh, 372 s (elapsed 374 s)
+[9/40] noise_x2__mpc__s3: 4438 Wh, 372 s (elapsed 374 s)
+[10/40] noise_x2__mpc__s6: 4447 Wh, 372 s (elapsed 374 s)
+[11/40] fouling_UAdrive_-30pct__mpc__s1: 3932 Wh, 321 s (elapsed 686 s)
+[12/40] fouling_UAdrive_-30pct__mpc__s4: 3931 Wh, 321 s (elapsed 692 s)
+[13/40] fouling_UAdrive_-30pct__mpc__s2: 3930 Wh, 322 s (elapsed 693 s)
+[14/40] fouling_UAdrive_-30pct__mpc__s3: 3932 Wh, 323 s (elapsed 693 s)
+[15/40] fouling_UAdrive_-30pct__mpc__s5: 3931 Wh, 321 s (elapsed 694 s)
+[16/40] fouling_UAdrive_-30pct__mpc__s6: 3944 Wh, 321 s (elapsed 695 s)
+[17/40] fouling_UAdrive_-30pct__mpc__s9: 3931 Wh, 321 s (elapsed 696 s)
+[18/40] fouling_UAdrive_-30pct__mpc__s7: 3932 Wh, 323 s (elapsed 697 s)
+[19/40] fouling_UAdrive_-30pct__mpc__s10: 3932 Wh, 322 s (elapsed 697 s)
+[20/40] fouling_UAdrive_-30pct__mpc__s8: 3931 Wh, 323 s (elapsed 697 s)
+[21/40] priors_x0.7__mpc__s1: 4438 Wh, 312 s (elapsed 999 s)
+[22/40] priors_x0.7__mpc__s2: 4438 Wh, 310 s (elapsed 1003 s)
+[23/40] priors_x0.7__mpc__s3: 4438 Wh, 312 s (elapsed 1005 s)
+[24/40] priors_x0.7__mpc__s5: 4438 Wh, 311 s (elapsed 1005 s)
+[25/40] priors_x0.7__mpc__s4: 4438 Wh, 312 s (elapsed 1005 s)
+[26/40] priors_x0.7__mpc__s6: 4448 Wh, 311 s (elapsed 1007 s)
+[27/40] priors_x0.7__mpc__s7: 4438 Wh, 313 s (elapsed 1009 s)
+[28/40] priors_x0.7__mpc__s8: 4438 Wh, 312 s (elapsed 1009 s)
+[29/40] priors_x0.7__mpc__s9: 4438 Wh, 313 s (elapsed 1010 s)
+[30/40] priors_x0.7__mpc__s10: 4438 Wh, 313 s (elapsed 1011 s)
+[31/40] priors_x1.3__mpc__s1: 4440 Wh, 306 s (elapsed 1305 s)
+[32/40] priors_x1.3__mpc__s2: 4439 Wh, 307 s (elapsed 1310 s)
+[33/40] priors_x1.3__mpc__s5: 4439 Wh, 305 s (elapsed 1311 s)
+[34/40] priors_x1.3__mpc__s4: 4439 Wh, 306 s (elapsed 1312 s)
+[35/40] priors_x1.3__mpc__s3: 4439 Wh, 307 s (elapsed 1312 s)
+[36/40] priors_x1.3__mpc__s6: 4447 Wh, 306 s (elapsed 1313 s)
+[37/40] priors_x1.3__mpc__s7: 4439 Wh, 305 s (elapsed 1314 s)
+[38/40] priors_x1.3__mpc__s8: 4439 Wh, 305 s (elapsed 1315 s)
+[39/40] priors_x1.3__mpc__s10: 4441 Wh, 304 s (elapsed 1315 s)
+[40/40] priors_x1.3__mpc__s9: 4440 Wh, 305 s (elapsed 1316 s)
+report: edge_ai\results\2026-12-12_phaseC_mpc\b6_terminal_value\summary.md

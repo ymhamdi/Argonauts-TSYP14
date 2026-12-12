@@ -1,0 +1,11 @@
+# Python test suites, twin3d excluded. For each package: OPENBLAS_NUM_THREADS=1 .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider <pkg>/tests
+# PYTHONPATH = gateway;security;security/tools;dashboard;edge_ai;<root>;infra;scripts. First line: the commit of the full run. torch 2.14.1+cu130 installed (the GRU tests run).
+f6325fe Phase C (SIMULATED): MPC terminal value tried, not kept (B6, 70 pairs: energy +-0.02 %, 59/70 bit-identical); warm start measured, not built (HiGHS 0.036 of 0.143 s); docs updated
+security: 160 passed, 4 skipped, 1 warning in 3.58s
+gateway: 165 passed, 5 skipped, 1 warning in 5.72s
+dashboard: 36 passed, 2 skipped in 0.52s
+firmware: 6 skipped in 2.30s
+infra: 7 passed, 8 skipped in 1.13s
+aas: 23 passed, 1 skipped in 14.40s
+scripts: 5 passed in 0.08s
+edge_ai: 56 passed in 49.73s

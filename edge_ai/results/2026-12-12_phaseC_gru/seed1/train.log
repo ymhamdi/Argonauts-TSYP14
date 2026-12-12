@@ -1,0 +1,78 @@
+torch 2.14.1+cu130 (CUDA 13.0), device cuda = NVIDIA GeForce RTX 5050 Laptop GPU
+data: 2304 train / 288 test steps of 900 s from rig_model (1 s)
+epoch   0 train 2.1012 val 1.9056
+epoch   1 train 1.6470 val 1.2333
+epoch   2 train 1.0412 val 0.8765
+epoch   3 train 0.8078 val 0.7322
+epoch   4 train 0.6871 val 0.6301
+epoch   5 train 0.5736 val 0.4657
+epoch   6 train 0.3382 val 0.2187
+epoch   7 train 0.1859 val 0.1577
+epoch   8 train 0.1506 val 0.1402
+epoch   9 train 0.1360 val 0.1293
+epoch  10 train 0.1258 val 0.1193
+epoch  11 train 0.1155 val 0.1091
+epoch  12 train 0.1051 val 0.0986
+epoch  13 train 0.0948 val 0.0889
+epoch  14 train 0.0856 val 0.0806
+epoch  15 train 0.0777 val 0.0733
+epoch  16 train 0.0707 val 0.0667
+epoch  17 train 0.0643 val 0.0606
+epoch  18 train 0.0584 val 0.0551
+epoch  19 train 0.0532 val 0.0505
+epoch  20 train 0.0489 val 0.0466
+epoch  21 train 0.0453 val 0.0432
+epoch  22 train 0.0419 val 0.0400
+epoch  23 train 0.0388 val 0.0369
+epoch  24 train 0.0356 val 0.0337
+epoch  25 train 0.0324 val 0.0305
+epoch  26 train 0.0293 val 0.0273
+epoch  27 train 0.0261 val 0.0243
+epoch  28 train 0.0232 val 0.0215
+epoch  29 train 0.0204 val 0.0189
+epoch  30 train 0.0179 val 0.0164
+epoch  31 train 0.0156 val 0.0142
+epoch  32 train 0.0133 val 0.0121
+epoch  33 train 0.0114 val 0.0104
+epoch  34 train 0.0098 val 0.0090
+epoch  35 train 0.0086 val 0.0078
+epoch  36 train 0.0075 val 0.0069
+epoch  37 train 0.0067 val 0.0062
+epoch  38 train 0.0060 val 0.0056
+epoch  39 train 0.0054 val 0.0051
+{
+  "data": "SIMULATOR (rig_model thermostat runs), not rig telemetry",
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 5050 Laptop GPU",
+  "torch": "2.14.1+cu130",
+  "cuda": "13.0",
+  "train_steps": 2304,
+  "test_steps": 288,
+  "epochs": 40,
+  "fit_s": 1.94,
+  "val_loss_first_last": [
+    1.905595064163208,
+    0.005076930392533541
+  ],
+  "rmse_K_per_step_gru": [
+    0.1058,
+    0.1298,
+    0.0997,
+    0.1325,
+    0.1317,
+    0.1494,
+    0.15,
+    0.1259
+  ],
+  "rmse_K_per_step_persistence": [
+    0.9523,
+    0.3782,
+    0.9178,
+    0.611,
+    0.8029,
+    0.7555,
+    0.4917,
+    0.836
+  ],
+  "checkpoint": "results\\2026-12-12_phaseC_gru\\seed1\\gru.pt"
+}

@@ -1,0 +1,64 @@
+{
+  "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-12_phaseB/b3_kf --policies mpc --workers 10 --cfg '{\"estimator\": {\"drive_exchanger_correction\": true, \"lam_drive\": 0.95, \"lam_cold\": 0.9995, \"r_temp\": 0.00018, \"q_temp\": 1e-05}}' --label 'B3: B2 + KF R = 1.8e-4 (PlantSim window-mean noise), Q = 1e-5 (opt-in)'",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "t0": {
+    "1": 1794841800,
+    "2": 1794846900,
+    "3": 1794818100,
+    "4": 1794861300,
+    "5": 1794868800,
+    "6": 1794823500,
+    "7": 1794826500,
+    "8": 1794809400,
+    "9": 1794836100,
+    "10": 1794871800
+  },
+  "start": "random",
+  "hours": 24.0,
+  "rig": "design-v4",
+  "contract": "edge_ai/results/2026-12-12_phaseB/b3_kf/contract.design-v4.json",
+  "contract_sha256": "5cda953c69c94ec11d7268be1552ebbea59d5f334321ea34393433859771ff0f",
+  "contract_source_sha256": "851868c59d2ee430650ad77d8c3b5c0ce9b8e0553ab592455814ca1c9a5c555c",
+  "scenarios": [
+    "baseline",
+    "ambient_plus5K",
+    "ambient_minus5K",
+    "noise_x2",
+    "fouling_UAdrive_-30pct",
+    "priors_x0.7",
+    "priors_x1.3"
+  ],
+  "policies": [
+    "mpc"
+  ],
+  "cfg_over": {
+    "estimator": {
+      "drive_exchanger_correction": true,
+      "lam_drive": 0.95,
+      "lam_cold": 0.9995,
+      "r_temp": 0.00018,
+      "q_temp": 1e-05
+    }
+  },
+  "workers": 10,
+  "label": "B3: B2 + KF R = 1.8e-4 (PlantSim window-mean noise), Q = 1e-5 (opt-in)",
+  "invocations": [
+    {
+      "command": "python edge_ai/bench/run.py --out edge_ai/results/2026-12-12_phaseB/b3_kf --policies mpc --workers 10 --cfg '{\"estimator\": {\"drive_exchanger_correction\": true, \"lam_drive\": 0.95, \"lam_cold\": 0.9995, \"r_temp\": 0.00018, \"q_temp\": 1e-05}}' --label 'B3: B2 + KF R = 1.8e-4 (PlantSim window-mean noise), Q = 1e-5 (opt-in)'",
+      "started_utc": "2026-12-12T00:38:26Z",
+      "wall_s": 4703.751779700004,
+      "workers": 10
+    }
+  ]
+}

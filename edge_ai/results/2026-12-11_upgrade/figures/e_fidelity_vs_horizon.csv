@@ -1,0 +1,31 @@
+metric,version,horizon,T_top_rmse_K
+model_open_loop,5 Dec,5min,0.1575
+model_open_loop,5 Dec,15min,0.4032
+model_open_loop,5 Dec,30min,0.6013
+model_open_loop,5 Dec,60min,0.7371
+model_open_loop,5 Dec,120min,0.7733
+model_open_loop,5 Dec,180min,0.775
+model_open_loop,upgrade,5min,0.005
+model_open_loop,upgrade,15min,0.0068
+model_open_loop,upgrade,30min,0.0092
+model_open_loop,upgrade,60min,0.0109
+model_open_loop,upgrade,120min,0.0113
+model_open_loop,upgrade,180min,0.0113
+plan_vs_actual,5 Dec,5min,0.1577
+plan_vs_actual,5 Dec,15min,0.1578
+plan_vs_actual,5 Dec,30min,0.1578
+plan_vs_actual,5 Dec,60min,0.1579
+plan_vs_actual,5 Dec,120min,0.1577
+plan_vs_actual,5 Dec,180min,0.5239
+plan_vs_actual,upgrade,5min,0.011
+plan_vs_actual,upgrade,15min,0.0119
+plan_vs_actual,upgrade,30min,0.0176
+plan_vs_actual,upgrade,60min,0.0233
+plan_vs_actual,upgrade,120min,0.0116
+plan_vs_actual,upgrade,180min,0.521
+plan_vs_actual_online,upgrade,5min,0.0129
+plan_vs_actual_online,upgrade,15min,0.0136
+plan_vs_actual_online,upgrade,30min,0.0195
+plan_vs_actual_online,upgrade,60min,0.0251
+plan_vs_actual_online,upgrade,120min,0.0128
+plan_vs_actual_online,upgrade,180min,0.5184

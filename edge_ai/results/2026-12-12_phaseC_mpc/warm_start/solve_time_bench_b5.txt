@@ -1,0 +1,1 @@
+B5 bench, 70 episodes run 10 in parallel on 20 cores, 20160 decisions: per decision (3 pump_1 candidates in threads) median 1.81 s, p95 2.76 s, max 3.90 s = 1.30 % of the 300 s period

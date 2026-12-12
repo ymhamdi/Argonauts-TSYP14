@@ -2,8 +2,10 @@
 
 Used by ``edge_ai.planner`` (NATS, the live stack) and ``edge_ai.harness`` (the stack's
 PlantSim in-process). Stage 3 is pluggable: "persistence" (default; holds the last
-ambients over the horizon) or "gru" (only with a trained checkpoint and torch; not
-available yet: the planner refuses rather than silently falling back).
+ambients over the horizon), "seasonal_naive" / "seasonal_damped" (opt-in, edge_ai.forecast;
+period planner.json ``forecaster_period_s``, persistence until one period of history exists)
+or "gru" (only with a trained checkpoint and torch; not available yet: the planner refuses
+rather than silently falling back).
 """
 
 from __future__ import annotations
@@ -26,13 +28,18 @@ from .tariff import Tariff
 class PersistenceForecaster:
     name = "persistence"
 
-    def ambients(self, est: RigEstimator, H: int) -> tuple[np.ndarray, np.ndarray]:
+    def ambients(self, est: RigEstimator, H: int, t: Optional[float] = None) -> tuple[np.ndarray, np.ndarray]:
         return np.full(H, est.last.get("Ta1", 25.0)), np.full(H, est.last.get("Ta2", 25.0))
 
 
-def make_forecaster(kind: str):
+def make_forecaster(kind: str, cfg: Optional[Mapping[str, Any]] = None, step_s: float = 300.0):
     if kind == "persistence":
         return PersistenceForecaster()
+    if kind in ("seasonal_naive", "seasonal_damped"):     # opt-in (edge_ai.forecast)
+        from .forecast import AmbientForecaster
+        c = cfg or {}
+        return AmbientForecaster(kind, step_s=step_s, period_s=float(c.get("forecaster_period_s", 86400.0)),
+                                 phi=float(c.get("forecaster_phi", 0.98)))
     if kind == "gru":
         raise RuntimeError("forecaster 'gru' needs a trained checkpoint and torch (Phase 3); none exists yet. "
                            "Use 'persistence'.")
@@ -58,37 +65,81 @@ class Planner:
         self.cfg = dict(cfg or load_json(CONFIG_DIR / "planner.json"))
         self.tariff = tariff or Tariff.load()
         self.prior = prior or RigTheta.from_spec(self.spec)
-        self.est = RigEstimator(self.spec, self.prior)
+        # opt-in estimator settings (planner.json "estimator"; absent = the defaults of RigEstimator)
+        est_kw = {k: v for k, v in dict(self.cfg.get("estimator") or {}).items() if not k.startswith("_")}
+        self.est = RigEstimator(self.spec, self.prior, **est_kw)
         self.mpc = RigMPC(self.spec, self.cfg, self.tariff)
-        self.forecaster = make_forecaster(forecaster or self.cfg.get("forecaster", "persistence"))
+        self.forecaster = make_forecaster(forecaster or self.cfg.get("forecaster", "persistence"), self.cfg,
+                                          self.mpc.dt)
         self.decisions = 0
+        # opt-in health monitor (planner.json "descaling": {"enabled": true}); an observer only
+        dcfg = self.cfg.get("descaling")
+        if isinstance(dcfg, Mapping) and dcfg.get("enabled"):
+            from .health import DescalingMonitor
+            self.health = DescalingMonitor(self.spec, dcfg)
+        else:
+            self.health = None
+        self.alerts: list[dict] = []
+        # opt-in online plan-vs-actual (planner.json "plan_tracking": {"enabled": true}); an observer only
+        tcfg = self.cfg.get("plan_tracking")
+        if isinstance(tcfg, Mapping) and tcfg.get("enabled"):
+            from .plan_tracking import PlanTracker
+            self.tracker = PlanTracker(self.spec.ix_cold, self.mpc.dt, tcfg)
+        else:
+            self.tracker = None
 
     @property
     def period_s(self) -> float:
         return self.mpc.dt
 
     def ingest(self, vals: Window, t: float):
-        return self.est.update(vals, t)
+        step = self.est.update(vals, t)
+        observe = getattr(self.forecaster, "observe", None)   # seasonal forecasters keep a history
+        if observe is not None:
+            observe(t, self.est)
+        if self.health is not None:
+            self.alerts += self.health.update(t, self.est)
+        if self.tracker is not None:
+            self.tracker.on_window(t, self.est.x)
+        return step
+
+    def pop_alerts(self) -> list[dict]:
+        """Health alerts raised or cleared since the last call (opt-in edge_ai.health)."""
+        a, self.alerts = self.alerts, []
+        return a
+
+    def plan_tracking(self) -> Optional[dict]:
+        """Online plan-vs-actual per horizon (opt-in edge_ai.plan_tracking), or None when off."""
+        return self.tracker.summary() if self.tracker is not None else None
 
     def decide(self, t: float) -> Optional[Decision]:
         """Duties for the four actuators, or None (solver failure / no state: send nothing,
         the keeper keeps the last plan for at most 15 min, then the STM32 falls back)."""
         if self.est.x is None:
             return None
-        Ta1, Ta2 = self.forecaster.ambients(self.est, self.mpc.H)
+        Ta1, Ta2 = self.forecaster.ambients(self.est, self.mpc.H, t)
         plan = self.mpc.solve(self.est.x, self.est.theta, t, Ta1, Ta2, self.est.last.get("T_drive", math.nan),
                               self.est.cutoff, chiller_on=self.est.last.get("chiller_duty", 0.0) > 0)
         if not plan.ok:
             return None
         self.decisions += 1
+        if self.tracker is not None:
+            self.tracker.on_decision(t, plan.T_pred)
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(t))
         duties = {m: clamp01(v) for m, v in plan.duties.items()}
         return Decision(t, f"mpc-{stamp}", duties, plan, self.est.theta, self.est.x.copy(), plan.notes)
 
     # ------------------------------------------------------------------ checkpoint
     def checkpoint(self) -> dict:
-        return {"v": 1, "kind": "edge_ai.planner", "estimator": self.est.checkpoint(), "decisions": self.decisions,
-                "forecaster": self.forecaster.name}
+        ck = {"v": 1, "kind": "edge_ai.planner", "estimator": self.est.checkpoint(), "decisions": self.decisions,
+              "forecaster": self.forecaster.name}
+        if hasattr(self.forecaster, "checkpoint"):
+            ck["forecaster_state"] = self.forecaster.checkpoint()
+        if self.health is not None:
+            ck["health"] = self.health.checkpoint()
+        if self.tracker is not None:
+            ck["plan_tracking"] = self.tracker.checkpoint()
+        return ck
 
     def save_checkpoint(self, path: Path | str) -> None:
         p = Path(path)
@@ -100,3 +151,9 @@ class Planner:
     def restore(self, ck: Mapping[str, Any]) -> None:
         self.est.restore(ck["estimator"])
         self.decisions = int(ck.get("decisions", 0))
+        if "forecaster_state" in ck and hasattr(self.forecaster, "restore"):
+            self.forecaster.restore(ck["forecaster_state"])
+        if "health" in ck and self.health is not None:
+            self.health.restore(ck["health"])
+        if "plan_tracking" in ck and self.tracker is not None:
+            self.tracker.restore(ck["plan_tracking"])

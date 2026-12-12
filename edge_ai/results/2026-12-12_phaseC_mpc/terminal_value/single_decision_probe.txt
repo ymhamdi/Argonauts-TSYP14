@@ -1,0 +1,22 @@
+columns: terminal_value setting | heater, chiller, pump_1 duty sent | T_top, T_cold at 3 h minus now (K) | plan energy cost (placeholder tariff) | solve s
+hour = time of day under the PLACEHOLDER tariff; shipped planner.json otherwise; SIMULATED model
+h=2
+    (None, 0.443, 0.332, 0.6, -3.148, 0.7, 0.05589, 0.97)
+    ({'enabled': False}, 0.443, 0.332, 0.6, -3.148, 0.7, 0.05589, 0.88)
+    ({'enabled': True}, 0.443, 0.332, 0.6, -3.148, 0.7, 0.05589, 0.92)
+    ({'enabled': True, 'price': 'mean'}, 0.443, 0.332, 0.6, -3.148, 0.7, 0.05589, 0.96)
+h=10
+    (None, 0.477, 0.598, 0.6, -2.148, 0.2, 0.27971, 0.79)
+    ({'enabled': False}, 0.477, 0.598, 0.6, -2.148, 0.2, 0.27971, 0.79)
+    ({'enabled': True}, 0.477, 0.598, 0.6, -2.148, 0.2, 0.27971, 0.83)
+    ({'enabled': True, 'price': 'mean'}, 0.477, 0.598, 0.6, -2.148, 0.2, 0.27971, 0.76)
+h=18
+    (None, 0.375, 0.055, 0.6, -5.148, 1.2, 0.05576, 0.88)
+    ({'enabled': False}, 0.375, 0.055, 0.6, -5.148, 1.2, 0.05576, 0.92)
+    ({'enabled': True}, 0.375, 0.055, 0.6, -5.148, 1.2, 0.05576, 0.86)
+    ({'enabled': True, 'price': 'mean'}, 0.375, 0.055, 0.6, -5.148, 1.2, 0.05576, 0.85)
+h=14
+    (None, 0.502, 0.853, 0.6, -1.148, -0.3, 0.20506, 0.84)
+    ({'enabled': False}, 0.502, 0.853, 0.6, -1.148, -0.3, 0.20506, 0.84)
+    ({'enabled': True}, 0.502, 0.853, 0.6, -1.148, -0.3, 0.20506, 0.82)
+    ({'enabled': True, 'price': 'mean'}, 0.502, 0.853, 0.6, 6.5, -3.956, 0.20665, 0.88)
