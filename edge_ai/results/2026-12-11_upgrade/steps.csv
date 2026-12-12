@@ -1,0 +1,36 @@
+step,change,scenario,energy_pct_vs_previous_mean,min,max
+B1,drive_exchanger_correction,ambient_minus5K,0.648,0.647,0.649
+B1,drive_exchanger_correction,ambient_plus5K,0.556,0.555,0.56
+B1,drive_exchanger_correction,baseline,0.599,0.598,0.603
+B1,drive_exchanger_correction,fouling_UAdrive_-30pct,0.484,0.459,0.522
+B1,drive_exchanger_correction,noise_x2,0.605,0.598,0.624
+B1,drive_exchanger_correction,priors_x0.7,0.599,0.598,0.603
+B1,drive_exchanger_correction,priors_x1.3,0.598,0.597,0.599
+B1b,lam_drive 0.95,ambient_minus5K,-0.0,-0.001,0.001
+B1b,lam_drive 0.95,ambient_plus5K,-0.0,-0.002,0.001
+B1b,lam_drive 0.95,baseline,0.0,-0.001,0.006
+B1b,lam_drive 0.95,fouling_UAdrive_-30pct,-0.463,-0.492,-0.437
+B1b,lam_drive 0.95,noise_x2,-0.006,-0.02,0.002
+B1b,lam_drive 0.95,priors_x0.7,0.002,-0.001,0.013
+B1b,lam_drive 0.95,priors_x1.3,0.0,-0.001,0.006
+B2,lam_cold 0.9995,ambient_minus5K,0.001,-0.0,0.003
+B2,lam_cold 0.9995,ambient_plus5K,0.014,-0.001,0.091
+B2,lam_cold 0.9995,baseline,0.006,-0.006,0.015
+B2,lam_cold 0.9995,fouling_UAdrive_-30pct,0.007,-0.006,0.018
+B2,lam_cold 0.9995,noise_x2,0.005,-0.008,0.033
+B2,lam_cold 0.9995,priors_x0.7,0.008,-0.01,0.025
+B2,lam_cold 0.9995,priors_x1.3,0.002,-0.007,0.013
+B3,"KF r_temp 1.8e-4, q_temp 1e-5",ambient_minus5K,0.0,-0.0,0.0
+B3,"KF r_temp 1.8e-4, q_temp 1e-5",ambient_plus5K,0.0,-0.0,0.001
+B3,"KF r_temp 1.8e-4, q_temp 1e-5",baseline,-0.002,-0.011,0.005
+B3,"KF r_temp 1.8e-4, q_temp 1e-5",fouling_UAdrive_-30pct,-0.002,-0.017,0.001
+B3,"KF r_temp 1.8e-4, q_temp 1e-5",noise_x2,-0.0,-0.022,0.029
+B3,"KF r_temp 1.8e-4, q_temp 1e-5",priors_x0.7,-0.0,-0.003,0.0
+B3,"KF r_temp 1.8e-4, q_temp 1e-5",priors_x1.3,-0.001,-0.004,0.001
+B5,drive_floor_margin_K 0.3 -> 0 (+ observers),ambient_minus5K,-0.983,-0.983,-0.981
+B5,drive_floor_margin_K 0.3 -> 0 (+ observers),ambient_plus5K,-1.31,-1.313,-1.294
+B5,drive_floor_margin_K 0.3 -> 0 (+ observers),baseline,-1.142,-1.147,-1.132
+B5,drive_floor_margin_K 0.3 -> 0 (+ observers),fouling_UAdrive_-30pct,-1.125,-1.132,-1.112
+B5,drive_floor_margin_K 0.3 -> 0 (+ observers),noise_x2,-1.145,-1.173,-1.135
+B5,drive_floor_margin_K 0.3 -> 0 (+ observers),priors_x0.7,-1.137,-1.141,-1.126
+B5,drive_floor_margin_K 0.3 -> 0 (+ observers),priors_x1.3,-1.139,-1.144,-1.119

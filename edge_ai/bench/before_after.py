@@ -206,7 +206,7 @@ def render(S: dict) -> str:
     rob = S["contract_rig"]["scenarios"]
     if rob:
         L += ["", "## Robustness: the same profile on today's contract (prototype sizes: 17 W Peltier, 1 L / 0.33 L tanks)", "",
-              "| Scenario | n | Energy vs shipped, paired (min, max) | In band hot / cold, before → after | Peltier cuts before / after | max T_top before / after |",
+              "| Scenario | n | Energy vs shipped, paired (min, max) | In band hot / cold, before → after | Peltier cuts before / after | highest T_top over seeds, before / after |",
               "|---|---|---|---|---|---|"]
         for name, r in rob.items():
             e = r["after_vs_before_pct"]
