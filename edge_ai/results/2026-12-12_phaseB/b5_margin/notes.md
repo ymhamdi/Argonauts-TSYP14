@@ -36,8 +36,8 @@ STM32 thresholds (45 / 46 °C). That margin is unchanged.
     open-loop errors and the 1 h plan-vs-actual.
   - Worse: the 3 h plan-vs-actual T_top error, by 0.02–0.04 K in three scenarios (ambient
     ±5 K, fouling); it is −0.003 K in the other four.
-  - Max T_top is +0.19 K (+0.49 K at ambient −5 K), still under the 55 °C hard ceiling (0 s
-    above it).
+  - Max T_top is +0.19 K (+0.49 K at ambient −5 K), still under the 55 °C hard ceiling. No
+    time is spent above it apart from the +5 K warm start, which is identical in both runs.
 - **Safety, all 70 episodes, against the same 70 shipped:**
   - Peltier cut by the STM32 (chiller-inhibit windows): 0 against 0;
   - safety rules triggered: 0 against 0;
