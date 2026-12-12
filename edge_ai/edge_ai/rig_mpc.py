@@ -18,6 +18,8 @@ Per decision (every ``control.decision_period_s`` = 300 s) and for each pump_1 d
     T_top_k <= T_max_mpc - ceiling_margin_K  (hard, k >= 1)
     cutoff_tripped true or unknown  =>  heater 0 over the whole horizon
     cost = sum price_k (P_heater h + P_peltier c + P_pump1 d1 + P_pump2 d2) dt
+    (opt-in, ``terminal_value``: + the stored energy used up by the end of the horizon,
+    priced at the horizon's lowest price; see RigMPC._terminal_value)
 The cheapest candidate (objective incl. slack penalties) wins; its first block is sent.
 pump_2 is fixed (planner.json, G1 decision 3). HiGHS ships with cvxpy. The model
 (A, B) is rig_model.Rig itself, composed over the decision period (edge_ai.rig).
@@ -140,6 +142,37 @@ class RigMPC:
         gate_d = max(b.gate_T_drive, b.release_T_drive, b.hold_T_drive)
         return (np.maximum(gate_d - drive_lo, 0.0) + 1.0, np.maximum(b.gate_T_cold - lo[ic], 0.0) + 1.0)
 
+    def _terminal_value(self, X, x0, Bc, price, cost_ref):
+        """Opt-in (planner.json ``terminal_value.enabled``, default off): charge the plan for
+        the stored energy it uses up by the end of the horizon, at what buying it back costs.
+
+        Without it the last steps of every plan coast: nothing values the end state, so the
+        plan lets T_cold drift up toward cold_hi and the hot tank cool in the last steps
+        (shipped settings, PlantSim baseline episode, mean over decisions: T_cold +0.12 K,
+        T_top -0.07 K at 3 h while the executed trajectory stays flat; SIMULATED). Replanning
+        never executes that tail, but it is what the 3 h plan-vs-actual error measures.
+
+        cost = weight * p_ref * [ sum_i C_hot/n * (x0_i - X_i,H)            hot layers, heater J
+                                  + J_cold * (X_cold,H - x0_cold) ] / cost_ref   Peltier J
+        J_cold = P_peltier dt / |dT_cold per full-power step| (the model's own Peltier term,
+        so the COP at the current lift). p_ref = the horizon's lowest price ("min", default:
+        never values stored energy above what it costs at the cheapest step) or its mean
+        ("mean"). Linear: the problem stays a MILP. Returns None when off."""
+        tv = self.cfg.get("terminal_value") or {}
+        if not tv.get("enabled", False):
+            return None
+        sp, ic = self.spec, self.spec.ix_cold
+        mode = str(tv.get("price", "min"))
+        if mode not in ("min", "mean"):
+            raise ValueError(f"terminal_value.price {mode!r}: 'min' or 'mean'")
+        p_ref = float(price.min()) if mode == "min" else float(price.mean())
+        j_hot = sp.C_hot / sp.n_layers
+        dc = -float(Bc[ic, 0])
+        j_cold = sp.P_peltier * self.dt / dc if dc > 1e-9 else 0.0
+        H = self.H
+        used = j_hot * cp.sum(x0[:ic] - X[:ic, H]) + j_cold * (X[ic, H] - x0[ic])
+        return float(tv.get("weight", 1.0)) * p_ref * used / 3.6e6 / cost_ref
+
     def _solve_one(self, p1: float, x0, th: RigTheta, t_now: float, Ta1: np.ndarray, Ta2: np.ndarray,
                    T_drive_meas: float, heater_ub: float, lift: float, chiller_on: bool = False):
         sp, b, H, dt = self.spec, self.bands, self.H, self.dt
@@ -213,6 +246,9 @@ class RigMPC:
         w_b = float(self.cfg["w_band"])
         move = cp.sum(cp.abs(cp.diff(hb))) + cp.sum(cp.abs(cp.diff(cb))) if nb > 1 else 0
         obj = energy_cost / cost_ref + w_b * cp.sum(s_hot_lo + s_cold_hi + s_cold_lo + s_drive_lo) + 1e-3 * move
+        term = self._terminal_value(X, x0, Bc, price, cost_ref)
+        if term is not None:
+            obj = obj + term
         prob = cp.Problem(cp.Minimize(obj), cons)
         try:
             prob.solve(solver=cp.HIGHS, time_limit=float(self.cfg.get("solver_time_limit_s", 20.0)),
