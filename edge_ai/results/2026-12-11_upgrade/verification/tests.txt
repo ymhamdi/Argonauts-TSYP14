@@ -1,0 +1,15 @@
+# Python test suites, twin3d excluded. For each package: OPENBLAS_NUM_THREADS=1 .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider <pkg>/tests
+# PYTHONPATH = gateway;security;security/tools;dashboard;edge_ai;<root>;infra;scripts. First line: the commit of the full run.
+b690bef settings: opt-in planner.upgrade.json (planner.json + the B5 keys), selected with planner --settings; default unchanged
+security: 160 passed, 4 skipped, 1 warning in 6.66s
+gateway: 165 passed, 5 skipped, 1 warning in 10.56s
+dashboard: 36 passed, 2 skipped in 0.76s
+firmware: 6 skipped in 3.07s
+infra: 7 passed, 8 skipped in 1.50s
+aas: 23 passed, 1 skipped in 20.22s
+scripts: 5 passed in 0.14s
+edge_ai: 50 passed, 3 skipped in 50.00s
+
+# total: 446 passed, 29 skipped, 0 failed
+# Phase A (4fa21a3, demo-freeze-dec12): 426 passed, 29 skipped, 0 failed; edge_ai 30 / 3 -> 50 / 3 (the 3 skips: torch not installed, GRU tests)
+# edge_ai re-run at ff69c81 (the only later change outside results: edge_ai/bench/before_after.py, a report script): 50 passed, 3 skipped
