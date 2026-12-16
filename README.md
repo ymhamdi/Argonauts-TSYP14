@@ -2,13 +2,16 @@
 
 # Smart & Provable Trigeneration
 
+🏆 **1st place** · IEEE IAS TSYP14 Challenge · Dec 2026<br>
+🏆 **1st place** · CETIME Makeathon Africa 2026 · 17–19 Nov 2026
+
 ### Waste heat in. Cold out. Proof attached.
 
 A three-node rig turns waste heat into stored cold. An MPC decides when to heat and when to chill. Every energy figure is signed at the board, settled between two meters and anchored on a public ledger.
 
-**ARGONAUTS — IEEE TSYP14 IAS Challenge**
+**ARGONAUTS · INSAT · IEEE IAS INSAT SBC — MAKEATHON AFRICA 2026 · IEEE TSYP14 IAS Challenge**
 
-[Quick start](#quick-start) · [Try it in 5 minutes](#try-it-in-5-minutes) · [Labelled honestly](#labelled-honestly) · [Documentation](#documentation) · [Credits and AI use](#credits-and-ai-use)
+[Pitch site](https://ymhamdi.github.io/argonauts-pitch/) · [Quick start](#quick-start) · [Try it in 5 minutes](#try-it-in-5-minutes) · [Labelled honestly](#labelled-honestly) · [Documentation](#documentation) · [Team](#team) · [Credits and AI use](#credits-and-ai-use)
 
 </div>
 
@@ -16,9 +19,9 @@ A three-node rig turns waste heat into stored cold. An MPC decides when to heat 
 
 <div align="center">
 
-**3** nodes (2 measured + 1 twin) · **17** machines · a signed packet every **5 s** · **3,103** Merkle roots on Hedera · **−21 %** electricity vs a fixed plan¹ · **410** tests passing
+**3** nodes (2 measured + 1 twin) · **17** machines · a signed packet every **5 s** · **3,103** Merkle roots on Hedera · **−21 %** electricity vs a fixed plan¹ · **452** tests passing
 
-<sub>¹ 24 h simulated, placeholder tariff (not STEG). Every number on this page was checked against a file or a run in this repository. Screenshots: the simulated rig, 17–18 Nov 2026 (<a href="#labelled-honestly">what that means</a>).</sub>
+<sub>¹ 24 h simulated, placeholder tariff (not STEG). Every number on this page has a source in <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Screenshots: the simulated rig, 17–18 Nov 2026 (<a href="#labelled-honestly">what that means</a>).</sub>
 
 </div>
 
@@ -94,7 +97,7 @@ The planner (`edge_ai/`) runs next to the stack. It does not copy the plant mode
 
 - **Signed at the source.** Each ESP32 signs `{v, kid, body, sig}` with Ed25519 over the exact bytes of `body`.
 - **Checked before use.** The gateway checks the signature, the kid ↔ device ↔ machine binding, clock skew, the open period, the replay window, and every value against the contract. Everyone else reads only `*.verified`.
-- **Anchored.** Each period's records become a Merkle batch, chained to the previous one. Its root goes to Hedera testnet topic [`0.0.11444106`](https://hashscan.io/testnet/topic/0.0.11444106): **3,699 messages** so far, of which **1,913** batch roots (mirror node, 18 Nov).
+- **Anchored.** Each period's records become a Merkle batch, chained to the previous one. Its root goes to Hedera testnet topic [`0.0.11444106`](https://hashscan.io/testnet/topic/0.0.11444106): **5,653 messages**, of which **3,103** batch roots (mirror node, 29 Nov).
 - **Never blocked.** If Neo4j, Hedera or the internet is down, ingestion continues. The outbox sends later, with the original period.
 
 <img src="assets/readme/proof-tamper.jpg" width="100%" alt="Preuve after the tamper demo: every period UNTOUCHED against its Hedera root, the edited copy of the database TAMPERED, and 3 rejected packets from esp32-01 (one replay, two invalid signatures)">
@@ -114,7 +117,7 @@ Every period the gateway compares the heat sent (`meter_out_1`, site1) with the 
 | `unmetered` | a meter read below the YF-S201's 1.0 L/min range: the energy can't be trusted, so it is neither compared nor anchored |
 | `warming_up` | a board was in `boot_safe` during the period: start-up, not a metering result, never anchored |
 
-Settlements are anchored on Hedera too (891 `pipe_12` settlements on the topic). On the 17 Nov run, the "Vue d'ensemble" showed the overclaim **51 s** after the demo started: "perte 21,9 % > 10 %". A virtual pipe, `pipe_13`, settles the twin separately and never counts in the real totals.
+Settlements are anchored on Hedera too (1,287 `pipe_12` settlements on the topic, 29 Nov). On the 17 Nov run, the "Vue d'ensemble" showed the overclaim **51 s** after the demo started: "perte 21,9 % > 10 %". A virtual pipe, `pipe_13`, settles the twin separately and never counts in the real totals.
 
 ---
 
@@ -147,7 +150,7 @@ A setpoint is a request, not a command. Three limits sit in a row on the hot sid
 
 `twin3d` renders this rig in 3D from the stack's own plant model, planner and proof chain. The engine adds no physics: 540 / 540 values match the planner's harness exactly.
 
-On `main` since PR #10 of the old repo ([`twin3d/README.md`](twin3d/README.md)). The renders need `pybullet`.
+On `main` since 19 Nov ([`twin3d/README.md`](twin3d/README.md)). The renders need `pybullet`.
 
 ---
 
@@ -204,7 +207,7 @@ Only the gateway (and the bring-up tool) reads the raw `*.telemetry`. NATS users
 Windows 11, PowerShell, Python 3.12. Every line below ran on 18 Nov 2026 on a fresh clone of `main`.
 
 ```powershell
-git clone <repository-url> argonauts
+git clone https://github.com/ymhamdi/Argonauts-TSYP14.git argonauts
 cd argonauts
 uv venv .venv --python 3.12
 $env:UV_LINK_MODE = "copy"                  # needed on our laptop: uv could not hard-link
@@ -217,7 +220,7 @@ uv pip install --python .venv\Scripts\python.exe -e "security[tools]" -e gateway
 foreach ($p in "security","gateway","dashboard","firmware","infra","aas","scripts","edge_ai") { .venv\Scripts\python -m pytest -q "$p\tests" }
 ```
 
-Result: **403 passed, 28 skipped, 0 failed**. The skipped tests need a `nats-server` binary, device keys, Hedera credentials, the C host builds, torch or Playwright.
+Result on 18 Nov: **403 passed, 28 skipped, 0 failed**. On 12 Dec, with torch installed: **452 passed, 26 skipped, 0 failed** ([`tests.txt`](edge_ai/results/2026-12-12_phaseC_mpc/verification/tests.txt)). The skipped tests need a `nats-server` binary, device keys, Hedera credentials, the C host builds, torch or Playwright.
 
 **Local secrets for the stack.** All of them are gitignored, and none is printed.
 
@@ -253,24 +256,42 @@ Each step prints PASS / FAIL lines. **Not re-run for this README.** The last ful
 | What you see | What it really is |
 |---|---|
 | site1 and site2 values in these screenshots | 17 Nov: the stack's simulator (`sim_nodes.py`), signing with dev keys as the boards will. 18 Nov (§06): the firmware's C code on virtual boards. The contract calls these sites *measured*, so the dashboard does too. |
-| Real boards | The ESP32 node app **builds** (ESP-IDF v5.5.6) but has not run on a board yet. The STM32 board code waits for the hardware answers. The signing test vectors on a real ESP32 are on a branch, not merged yet. |
+| Real boards | 18 Nov: the ESP32 node app booted on a real ESP32 and loaded its identity and settings, offline, so it published nothing. The chip's signatures matched the Python reference on 11 of 11 test vectors. Both results are written up on the `youssef/firmware` branch, not merged yet. The STM32 board code is on `main` and ran on node 1 on 19 Nov. No log of a real board's packets reaching the gateway is in this repository yet. |
 | `site3` | The digital twin's predictions: "SIMULÉ" everywhere, never in the real totals. |
 | Cold, `Q_cold` | A Peltier module emulating an absorption chiller: `COP_used × Q_drive`, "émulé (loi COP)". |
 | "estimé" | Computed from signed measurements (for example the pump power), not measured directly. |
 | −21 % electricity | 24 h in the stack's simulator, keeper emulated, placeholder tariff (§02). |
 | Hedera | Real: a public testnet topic, verifiable by anyone on [HashScan](https://hashscan.io/testnet/topic/0.0.11444106). |
 | Industry figures | None. This page uses no Tunisian-industry statistic until we have a citable source. |
-| 3D twin | In review (§07). |
+| 3D twin | On `main` since 19 Nov (§07). It draws the simulated rig and adds no measurements. |
+
+---
+
+## Team
+
+ARGONAUTS, INSAT · IEEE IAS INSAT SBC.
+
+| Member | Role |
+|---|---|
+| Youssef El Mhamdi | Embedded firmware, edge AI, 3D digital twin, hardware |
+| Mayssam Hergli | Security, networks, cloud, blockchain |
+| Mohamed Amin Haffouz | AI and edge AI |
+| Ons Sassi | Trigeneration and energy |
+| Youssef Atig | Dashboard |
+
+The 209 commits on `main` (16 Dec) are by Mayssam Hergli, Youssef El Mhamdi, Ons Sassi and Mohamed Amin Haffouz. `aas/` is Ons Sassi's code, integrated by Mayssam ([`aas/README.md`](aas/README.md)).
 
 ---
 
 ## Credits and AI use
 
+- **Partners:** thank you to Warda, ADWYA and CETIME.
+- **Dashboard look:** the CASSANDRA dashboard (palette, layout rules, components), by the CASSANDRA team.
 - **Vendored:** [uPlot](https://github.com/leeoniya/uPlot) 1.6.32 (MIT) and the [Barlow](https://fonts.google.com/specimen/Barlow) font (SIL OFL 1.1). Checksums in [`dashboard/web/vendor/README.md`](dashboard/web/vendor/README.md).
 - **Python:** PyNaCl, jsonschema, nats-py, neo4j, hiero-sdk-python, httpx, NumPy, SciPy, CVXPY (with HiGHS and OSQP), bcrypt, asyncua, basyx-python-sdk, cryptography, requests, pytest.
 - **Firmware:** ESP-IDF v5.5.6, libsodium.
 - **Servers and ledger:** NATS Server 2.14.3, Neo4j 5.26, and Hedera testnet with its mirror node and HashScan.
-- **AI use:** the team wrote code and docs with **Claude Code** (Anthropic): 94 of the 138 commits on `main` carry a `Co-authored-by: Claude` trailer. This README was drafted with it too. Every number on this page was checked against a file or a run. Every image is a capture of this project's own dashboard, or a diagram drawn for this page.
+- **AI use:** the team wrote code and docs with **Claude Code** (Anthropic): 113 of the 209 commits on `main` (16 Dec) carry a `Co-authored-by: Claude` trailer. This README was drafted with it too. Every number on this page was checked against a file or a run, listed in [`docs/readme-facts.md`](docs/readme-facts.md). Every image is a capture of this project's own dashboard, or a diagram drawn for this page.
 
 ---
 
@@ -280,6 +301,7 @@ Each step prints PASS / FAIL lines. **Not re-run for this README.** The last ful
 
 | Doc | What |
 |---|---|
+| [Pitch site](https://ymhamdi.github.io/argonauts-pitch/) | The interactive TSYP14 pitch deck ([source](https://github.com/ymhamdi/argonauts-pitch)) |
 | [`docs/overview.md`](docs/overview.md) | What is built, branch by branch, what is not built yet, the full architecture |
 | [`docs/run.md`](docs/run.md) · [`docs/demo-checklist.md`](docs/demo-checklist.md) | Running the stack on the demo laptop · one command per demo step |
 | [`contract/README.md`](contract/README.md) | Nodes, machine types, subjects, envelope, record, proof, settlement and alert formats |
@@ -291,6 +313,7 @@ Each step prints PASS / FAIL lines. **Not re-run for this README.** The last ful
 | [`docs/hedera.md`](docs/hedera.md) | Proof topic and anchoring |
 | [`edge_ai/README.md`](edge_ai/README.md) | The planner |
 | [`docs/runs/`](docs/runs/) | Dated runs: commands, logs, screenshots |
+| [`docs/readme-facts.md`](docs/readme-facts.md) | The source of every number on this page |
 
 ---
 
@@ -305,7 +328,8 @@ Each step prints PASS / FAIL lines. **Not re-run for this README.** The last ful
 ├── edge_ai/       # the planner: estimator, RLS, MILP MPC, NATS service, harness, results/
 ├── dashboard/     # the web dashboard: serve.py, argodash/ (backend), web/ (static, vendored), tools/
 ├── aas/           # contract → Asset Administration Shell → read-only OPC UA server (python -m aas)
-├── firmware/      # common/ (frames), stm32/node, esp32/ (node, signing), config/, tests/ (host, SIL), tools/
+├── twin3d/        # the plant in 3D (PyBullet), run by the stack's own code
+├── firmware/      # common/ (frames), stm32/ (node, pio board code), esp32/ (node, signing), config/, tests/ (host, SIL), tools/
 ├── infra/         # NATS 2.14.3 + Neo4j 5.26 (docker-compose), nats.conf, gen-certs.sh, gen_auth.py, .env.example
 ├── scripts/       # demo.py, demo_planner.py (stand-in planner), watch_devices.py, venue_wifi.py, resilience.py
 ├── docs/          # overview.md, run.md, demo-checklist.md, models.md, uart.md, hedera.md, runs/ …
